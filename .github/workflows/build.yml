@@ -25,21 +25,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Accept Android SDK licenses before setup
-      - name: Accept Android SDK Licenses
-        shell: bash
-        run: |
-          set +o pipefail
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
-
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          accept-android-sdk-licenses: false
-          packages: |
-            platforms;android-35
-            build-tools;35.0.0
-            platform-tools
+          accept-android-sdk-licenses: true
+          packages: 'platforms;android-35 build-tools;35.0.0 platform-tools'
+
+      - name: Accept Android SDK Licenses
+        run: yes | sdkmanager --licenses
 
       - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
