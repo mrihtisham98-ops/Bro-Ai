@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080b16"><title>BRO Assistant</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar"><div class="brand"><div class="brand-mark">B</div><div><strong>BRO</strong><small>PERSONAL AI</small></div></div><button class="icon-btn" id="settingsOpen" aria-label="Settings">⚙</button></header>
+    <main>
+      <section class="hero"><div class="eyebrow"><span class="live-dot"></span> YOUR ASSISTANT IS READY</div><h1>What can I do<br><span>for you?</span></h1><p>Talk naturally. Ask anything. Get things done.</p></section>
+      <section class="orb-area"><div class="orb-ring ring-one"></div><div class="orb-ring ring-two"></div><button id="micButton" class="orb" aria-label="Start voice"><span class="orb-core"><span></span><span></span><span></span></span></button><div id="status" class="status">Tap to talk to BRO</div></section>
+      <section class="chat-card"><div class="chat-head"><span>CONVERSATION</span><button id="clearChat" class="text-btn">Clear</button></div><div id="messages" class="messages"><div class="welcome"><div class="welcome-icon">✦</div><div><b>Hey, I'm BRO.</b><p>Your personal AI assistant. Type a message or tap the orb to speak.</p></div></div></div><form id="chatForm" class="composer"><input id="messageInput" autocomplete="off" placeholder="Message BRO..." aria-label="Message BRO"><button type="submit" aria-label="Send">↑</button></form></section>
+      <section class="quick-actions"><div class="section-label">QUICK ACTIONS</div><div class="action-grid"><button class="action" data-action="battery"><span>▰</span><b>Battery</b></button><button class="action" data-action="settings"><span>⚙</span><b>Phone settings</b></button><button class="action" data-action="youtube"><span>▶</span><b>YouTube</b></button><button class="action" data-action="vibrate"><span>⌁</span><b>Vibrate</b></button></div></section>
+    </main>
+    <footer>BUILT TO HELP · BRO ASSISTANT <span id="version">V1.0</span></footer>
+  </div>
+  <div id="settingsPanel" class="overlay hidden"><section class="settings-sheet"><div class="sheet-head"><div><div class="section-label">PERSONALIZE BRO</div><h2>AI Settings</h2></div><button id="settingsClose" class="icon-btn">✕</button></div><label>AI PROVIDER<select id="provider"><option value="groq">Groq</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option><option value="deepseek">DeepSeek</option></select></label><label>API KEY<input id="apiKey" type="password" placeholder="Paste your own API key"></label><label>MODEL<input id="model" placeholder="Model name"></label><label>VOICE LANGUAGE<select id="language"><option value="en-US">English (US)</option><option value="ur-PK">Urdu (Pakistan)</option><option value="en-GB">English (UK)</option></select></label><div class="privacy-note">Your API key stays on this device in app storage. BRO does not send it to a BRO-owned server. The selected AI provider receives your requests.</div><button id="saveSettings" class="save-btn">Save settings</button></section></div>
+  <script src="script.js"></script>
+</body></html>
