@@ -98,34 +98,146 @@
     </footer>
   </div>
 
+  <!-- SETTINGS PANEL -->
   <div id="settingsPanel" class="overlay hidden">
     <section class="settings-sheet">
+
       <div class="sheet-head">
         <div>
           <div class="section-label">SYSTEM CONFIGURATION</div>
-          <h2>AI SETTINGS</h2>
+          <h2>SETTINGS</h2>
         </div>
-        <button id="settingsClose" class="icon-btn">✕</button>
+        <button id="settingsClose" class="icon-btn" aria-label="Close settings">✕</button>
       </div>
 
-      <label>AI PROVIDER
-        <select id="provider">
-          <option value="groq">Groq</option>
-          <option value="openai">OpenAI</option>
-          <option value="gemini">Google Gemini</option>
-          <option value="deepseek">DeepSeek</option>
-        </select>
-      </label>
+      <!-- DEEPGRAM SETTINGS -->
+      <div class="app-manager">
+        <div class="section-label">VOICE RECOGNITION CONFIGURATION</div>
+        <h3>DEEPGRAM API SETTINGS</h3>
 
-      <label>API KEY
-        <input id="apiKey" type="password" placeholder="Enter your API key">
-      </label>
+        <p class="app-manager-description">
+          Configure Deepgram separately for online voice recognition and BRO wake-word detection.
+        </p>
 
-      <label>AI MODEL
-        <input id="model" placeholder="Model name">
-      </label>
+        <label for="deepgramApiKey">
+          DEEPGRAM API KEY
+          <input
+            id="deepgramApiKey"
+            type="password"
+            placeholder="Enter your Deepgram API key"
+            autocomplete="off"
+          >
+        </label>
 
-      <label>VOICE LANGUAGE
+        <button type="button" id="saveDeepgramSettings" class="save-btn">
+          SAVE DEEPGRAM KEY
+        </button>
+
+        <div id="deepgramSettingsStatus" class="privacy-note">
+          Deepgram key has not been configured.
+        </div>
+
+        <p class="privacy-note">
+          This key is only for Deepgram voice recognition. It is separate from your AI provider API key.
+        </p>
+      </div>
+
+      <!-- AI PROFILE SETTINGS -->
+      <div class="app-manager">
+        <div class="section-label">INTELLIGENCE CONFIGURATION</div>
+        <h3>AI API SETTINGS</h3>
+
+        <p class="app-manager-description">
+          Create and manage different AI profiles. Each profile can use its own provider, API key and model.
+        </p>
+
+        <label for="aiProfileSelect">
+          ACTIVE AI PROFILE
+          <select id="aiProfileSelect">
+            <option value="">Select an AI profile</option>
+          </select>
+        </label>
+
+        <label for="aiProfileName">
+          AI PROFILE NAME
+          <input
+            id="aiProfileName"
+            type="text"
+            placeholder="Example: My Groq Assistant"
+            autocomplete="off"
+          >
+        </label>
+
+        <label for="provider">
+          AI PROVIDER
+          <select id="provider">
+            <option value="groq">Groq</option>
+            <option value="openai">OpenAI</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="deepseek">DeepSeek</option>
+          </select>
+        </label>
+
+        <label for="apiKey">
+          AI API KEY
+          <input
+            id="apiKey"
+            type="password"
+            placeholder="Enter your AI provider API key"
+            autocomplete="off"
+          >
+        </label>
+
+        <label for="model">
+          AI MODEL ID
+          <input
+            id="model"
+            type="text"
+            placeholder="Example: openai/gpt-oss-120b"
+            autocomplete="off"
+          >
+        </label>
+
+        <label for="customModel">
+          CUSTOM MODEL ID (OPTIONAL)
+          <input
+            id="customModel"
+            type="text"
+            placeholder="Enter a custom model ID"
+            autocomplete="off"
+          >
+        </label>
+
+        <div class="action-grid">
+          <button type="button" id="addAIProfile" class="action">
+            <span>＋</span><b>ADD PROFILE</b>
+          </button>
+
+          <button type="button" id="updateAIProfile" class="action">
+            <span>↻</span><b>UPDATE PROFILE</b>
+          </button>
+
+          <button type="button" id="deleteAIProfile" class="action">
+            <span>×</span><b>DELETE PROFILE</b>
+          </button>
+
+          <button type="button" id="activateAIProfile" class="action">
+            <span>✓</span><b>ACTIVATE PROFILE</b>
+          </button>
+        </div>
+
+        <div id="aiProfileStatus" class="privacy-note">
+          No AI profile selected.
+        </div>
+
+        <div class="privacy-note">
+          AI API keys are stored locally on this device. Your selected AI provider receives the requests you send to BRO.
+        </div>
+      </div>
+
+      <!-- VOICE LANGUAGE -->
+      <label for="language">
+        VOICE LANGUAGE
         <select id="language">
           <option value="en-US">English (US)</option>
           <option value="ur-PK">Urdu (Pakistan)</option>
@@ -133,31 +245,32 @@
         </select>
       </label>
 
+      <!-- ANDROID APP MANAGER -->
       <div class="app-manager">
-  <div class="section-label">ANDROID APP CONTROL</div>
+        <div class="section-label">ANDROID APP CONTROL</div>
 
-  <p class="app-manager-description">
-    Select the phone apps that BRO is allowed to interact with.
-  </p>
+        <p class="app-manager-description">
+          Select the phone apps that BRO is allowed to interact with.
+        </p>
 
-  <button type="button" id="addAppButton" class="save-btn">
-    + ADD APP
-  </button>
+        <button type="button" id="addAppButton" class="save-btn">
+          + ADD APP
+        </button>
 
-  <div id="selectedAppsList" class="selected-apps-list">
-    No apps added yet.
-  </div>
+        <div id="selectedAppsList" class="selected-apps-list">
+          No apps added yet.
+        </div>
 
-  <div id="appManagerStatus" class="privacy-note">
-    Select an app to add it to BRO.
-  </div>
-</div>
+        <div id="appManagerStatus" class="privacy-note">
+          Select an app to add it to BRO.
+        </div>
+      </div>
 
-<div class="privacy-note">
-  Your API key stays on this device in app storage. The selected AI provider receives your requests.
-</div>
+      <!-- GENERAL SAVE -->
+      <button type="button" id="saveSettings" class="save-btn">
+        SAVE CONFIGURATION
+      </button>
 
-<button id="saveSettings" class="save-btn">SAVE CONFIGURATION</button>
     </section>
   </div>
 
