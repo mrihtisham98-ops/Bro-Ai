@@ -123,13 +123,13 @@ public class MainActivity extends Activity {
                         "BRO detected. Listening..."
                 );
 
-                // Start normal voice recognition after wake word.
                 startRecognition(
                         Locale.getDefault().toLanguageTag()
                 );
 
             } else if (ACTION_STATUS.equals(action)) {
 
+                // WakeWordService sends status using this exact key.
                 String status =
                         intent.getStringExtra("status");
 
@@ -565,6 +565,12 @@ public class MainActivity extends Activity {
 
             } catch (Exception error) {
 
+                android.util.Log.e(
+                        "BRO_API_VAULT",
+                        "API key save failed",
+                        error
+                );
+
                 return false;
             }
         }
@@ -593,6 +599,12 @@ public class MainActivity extends Activity {
                 return decrypt(encrypted);
 
             } catch (Exception error) {
+
+                android.util.Log.e(
+                        "BRO_API_VAULT",
+                        "API key read failed",
+                        error
+                );
 
                 return "";
             }
@@ -701,7 +713,7 @@ public class MainActivity extends Activity {
 
             callback(
                     "broWakeStatus",
-                    "BRO Always Listening started"
+                    "BRO Always Listening starting..."
             );
 
         } catch (Exception error) {
@@ -714,6 +726,10 @@ public class MainActivity extends Activity {
             );
         }
     }
+
+    // --------------------------------------------------
+    // RESUME WAKE SERVICE
+    // --------------------------------------------------
 
     private void resumeWakeService() {
 
@@ -728,10 +744,30 @@ public class MainActivity extends Activity {
 
         try {
 
-            startService(intent);
+            // ACTION_RESUME also enters foreground mode.
+            // Use startForegroundService on Android 8+.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 
-        } catch (Exception ignored) {}
+                startForegroundService(intent);
+
+            } else {
+
+                startService(intent);
+            }
+
+        } catch (Exception error) {
+
+            callback(
+                    "broWakeStatus",
+                    "Could not resume listening: "
+                            + error.getMessage()
+            );
+        }
     }
+
+    // --------------------------------------------------
+    // STOP WAKE SERVICE
+    // --------------------------------------------------
 
     private void stopWakeService() {
 
@@ -746,20 +782,35 @@ public class MainActivity extends Activity {
 
         try {
 
-            startService(intent);
+            // Directly stop the running service.
+            // Its onDestroy() performs audio and wake-lock cleanup.
+            boolean stopped = stopService(intent);
 
-        } catch (Exception ignored) {
+            if (!stopped) {
+                callback(
+                        "broWakeStatus",
+                        "BRO listening service was not running"
+                );
+            } else {
+                callback(
+                        "broWakeStatus",
+                        "BRO Always Listening stopped"
+                );
+            }
 
-            stopService(
-                    new Intent(this, WakeWordService.class)
+        } catch (Exception error) {
+
+            callback(
+                    "broWakeStatus",
+                    "Could not stop listening: "
+                            + error.getMessage()
             );
         }
-
-        callback(
-                "broWakeStatus",
-                "BRO Always Listening stopped"
-        );
     }
+
+    // --------------------------------------------------
+    // WAKE PERMISSIONS
+    // --------------------------------------------------
 
     private void requestWakePermissions() {
 
