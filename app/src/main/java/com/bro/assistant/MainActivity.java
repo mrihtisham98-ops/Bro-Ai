@@ -3,11 +3,16 @@ package com.bro.assistant;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ComponentName;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -16,11 +21,19 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.BaseAdapter;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -51,11 +64,11 @@ public class MainActivity extends Activity {
         super.onCreate(state);
 
         getWindow().setStatusBarColor(
-            android.graphics.Color.rgb(8, 11, 22)
+            Color.rgb(8, 11, 22)
         );
 
         getWindow().setNavigationBarColor(
-            android.graphics.Color.rgb(8, 11, 22)
+            Color.rgb(8, 11, 22)
         );
 
         web = new WebView(this);
@@ -226,7 +239,7 @@ public class MainActivity extends Activity {
     }
 
     // --------------------------------------------------
-    // INSTALLED APP MANAGEMENT
+    // APP STORAGE
     // --------------------------------------------------
 
     private SharedPreferences getAppPreferences() {
@@ -275,9 +288,11 @@ public class MainActivity extends Activity {
         }
     }
 
-    private JSONArray buildInstalledAppsList() {
+    // --------------------------------------------------
+    // INSTALLED APPS DATA
+    // --------------------------------------------------
 
-        JSONArray apps = new JSONArray();
+    private List<ResolveInfo> getLauncherApps() {
 
         Intent launcherIntent = new Intent(
             Intent.ACTION_MAIN,
@@ -293,7 +308,7 @@ public class MainActivity extends Activity {
         List<ResolveInfo> results =
             pm.queryIntentActivities(launcherIntent, 0);
 
-        Set<String> selected = getSelectedPackages();
+        List<ResolveInfo> apps = new ArrayList<>();
 
         Set<String> addedPackages = new HashSet<>();
 
@@ -310,7 +325,32 @@ public class MainActivity extends Activity {
 
             if (!addedPackages.add(packageName)) continue;
 
+            apps.add(info);
+        }
+
+        Collections.sort(
+            apps,
+            (a, b) -> a.loadLabel(pm).toString()
+                .compareToIgnoreCase(b.loadLabel(pm).toString())
+        );
+
+        return apps;
+    }
+
+    private JSONArray buildInstalledAppsList() {
+
+        JSONArray apps = new JSONArray();
+
+        Set<String> selected = getSelectedPackages();
+
+        PackageManager pm = getPackageManager();
+
+        for (ResolveInfo info : getLauncherApps()) {
+
             try {
+
+                String packageName =
+                    info.activityInfo.packageName;
 
                 JSONObject app = new JSONObject();
 
@@ -370,6 +410,274 @@ public class MainActivity extends Activity {
         return getSelectedPackages().contains(packageName);
     }
 
+    private String buildSelectedAppsJson() {
+
+        JSONArray result = new JSONArray();
+
+        Set<String> selected = getSelectedPackages();
+
+        for (String packageName : selected) {
+
+            try {
+
+                if (!isLaunchableApp(packageName)) continue;
+
+                JSONObject app = new JSONObject();
+
+                app.put(
+                    "name",
+                    getApplicationName(packageName)
+                );
+
+                app.put(
+                    "packageName",
+                    packageName
+                );
+
+                result.put(app);
+
+            } catch (Exception ignored) {}
+        }
+
+        return result.toString();
+    }
+
+    // --------------------------------------------------
+    // NATIVE ANDROID APP PICKER
+    // --------------------------------------------------
+
+    private void showNativeAppPicker() {
+
+        runOnUiThread(() -> {
+
+            List<ResolveInfo> apps = getLauncherApps();
+
+            if (apps.isEmpty()) {
+
+                Toast.makeText(
+                    MainActivity.this,
+                    "No launchable apps found",
+                    Toast.LENGTH_SHORT
+                ).show();
+
+                return;
+            }
+
+            ListView listView = new ListView(this);
+
+            listView.setDividerHeight(1);
+            listView.setBackgroundColor(Color.WHITE);
+
+            AppPickerAdapter adapter =
+                new AppPickerAdapter(apps);
+
+            listView.setAdapter(adapter);
+
+            AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Select Apps for BRO")
+                .setView(listView)
+                .setPositiveButton("DONE", (d, which) -> {
+                    callback(
+                        "broAppsUpdated",
+                        buildSelectedAppsJson()
+                    );
+
+                    Toast.makeText(
+                        MainActivity.this,
+                        "BRO app list updated",
+                        Toast.LENGTH_SHORT
+                    ).show();
+                })
+                .setNegativeButton("CANCEL", null)
+                .create();
+
+            listView.setOnItemClickListener((parent, view, position, id) -> {
+
+                ResolveInfo info = apps.get(position);
+
+                String packageName =
+                    info.activityInfo.packageName;
+
+                boolean selected = isSelectedApp(packageName);
+
+                if (selected) {
+
+                    removeSelectedApp(packageName);
+
+                } else {
+
+                    saveSelectedApp(packageName);
+                }
+
+                adapter.notifyDataSetChanged();
+
+                callback(
+                    "broAppsUpdated",
+                    buildSelectedAppsJson()
+                );
+            });
+
+            dialog.show();
+        });
+    }
+
+    // --------------------------------------------------
+    // NATIVE APP PICKER ROW ADAPTER
+    // --------------------------------------------------
+
+    private class AppPickerAdapter extends BaseAdapter {
+
+        private final List<ResolveInfo> apps;
+        private final PackageManager pm;
+
+        AppPickerAdapter(List<ResolveInfo> apps) {
+            this.apps = apps;
+            this.pm = getPackageManager();
+        }
+
+        @Override
+        public int getCount() {
+            return apps.size();
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return apps.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(
+            int position,
+            View convertView,
+            ViewGroup parent
+        ) {
+
+            LinearLayout row;
+
+            if (convertView instanceof LinearLayout) {
+
+                row = (LinearLayout) convertView;
+
+            } else {
+
+                row = new LinearLayout(MainActivity.this);
+
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(18, 12, 18, 12);
+                row.setMinimumHeight(68);
+                row.setBackgroundColor(Color.WHITE);
+
+                ImageView icon = new ImageView(MainActivity.this);
+
+                LinearLayout.LayoutParams iconParams =
+                    new LinearLayout.LayoutParams(44, 44);
+
+                iconParams.setMargins(0, 0, 16, 0);
+
+                row.addView(icon, iconParams);
+
+                LinearLayout textContainer =
+                    new LinearLayout(MainActivity.this);
+
+                textContainer.setOrientation(
+                    LinearLayout.VERTICAL
+                );
+
+                textContainer.setGravity(Gravity.CENTER_VERTICAL);
+
+                LinearLayout.LayoutParams textParams =
+                    new LinearLayout.LayoutParams(
+                        0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        1
+                    );
+
+                TextView name = new TextView(MainActivity.this);
+
+                name.setTextColor(Color.rgb(20, 25, 35));
+                name.setTextSize(16);
+                name.setTypeface(null, Typeface.BOLD);
+
+                textContainer.addView(name);
+
+                TextView packageText =
+                    new TextView(MainActivity.this);
+
+                packageText.setTextColor(
+                    Color.rgb(110, 115, 125)
+                );
+
+                packageText.setTextSize(11);
+
+                textContainer.addView(packageText);
+
+                row.addView(textContainer, textParams);
+
+                TextView status = new TextView(MainActivity.this);
+
+                status.setTextSize(13);
+                status.setTypeface(null, Typeface.BOLD);
+                status.setPadding(8, 8, 8, 8);
+
+                row.addView(status);
+            }
+
+            ResolveInfo info = apps.get(position);
+
+            ImageView icon = (ImageView) row.getChildAt(0);
+
+            LinearLayout textContainer =
+                (LinearLayout) row.getChildAt(1);
+
+            TextView name =
+                (TextView) textContainer.getChildAt(0);
+
+            TextView packageText =
+                (TextView) textContainer.getChildAt(1);
+
+            TextView status =
+                (TextView) row.getChildAt(2);
+
+            String packageName =
+                info.activityInfo.packageName;
+
+            name.setText(info.loadLabel(pm));
+
+            packageText.setText(packageName);
+
+            Drawable appIcon = info.loadIcon(pm);
+
+            icon.setImageDrawable(appIcon);
+
+            if (isSelectedApp(packageName)) {
+
+                status.setText("ADDED");
+                status.setTextColor(
+                    Color.rgb(0, 145, 100)
+                );
+
+            } else {
+
+                status.setText("+ ADD");
+                status.setTextColor(
+                    Color.rgb(0, 120, 210)
+                );
+            }
+
+            return row;
+        }
+    }
+
+    // --------------------------------------------------
+    // APP LAUNCHER
+    // --------------------------------------------------
+
     private void launchApp(String packageName) {
 
         try {
@@ -388,7 +696,9 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            launchIntent.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK
+            );
 
             startActivity(launchIntent);
 
@@ -467,7 +777,6 @@ public class MainActivity extends Activity {
 
     public class BroBridge {
 
-        // Voice recognition
         @JavascriptInterface
         public void startSpeech(String language) {
 
@@ -492,7 +801,6 @@ public class MainActivity extends Activity {
             });
         }
 
-        // Voice output
         @JavascriptInterface
         public void speak(String text, String language) {
 
@@ -523,14 +831,12 @@ public class MainActivity extends Activity {
             });
         }
 
-        // Battery
         @JavascriptInterface
         public String battery() {
 
             return DeviceTools.battery(MainActivity.this);
         }
 
-        // Android settings
         @JavascriptInterface
         public void openSettings() {
 
@@ -539,7 +845,6 @@ public class MainActivity extends Activity {
             );
         }
 
-        // Existing unrestricted app launcher
         @JavascriptInterface
         public void openApp(String packageName) {
 
@@ -548,69 +853,47 @@ public class MainActivity extends Activity {
             );
         }
 
-        // Get installed launcher apps as JSON
+        // Installed apps JSON
         @JavascriptInterface
         public String getInstalledApps() {
 
             return buildInstalledAppsList().toString();
         }
 
-        // Get only apps added to BRO
+        // Selected apps JSON
         @JavascriptInterface
         public String getSelectedApps() {
 
-            JSONArray result = new JSONArray();
-
-            Set<String> selected = getSelectedPackages();
-
-            for (String packageName : selected) {
-
-                try {
-
-                    if (!isLaunchableApp(packageName)) continue;
-
-                    JSONObject app = new JSONObject();
-
-                    app.put(
-                        "name",
-                        getApplicationName(packageName)
-                    );
-
-                    app.put(
-                        "packageName",
-                        packageName
-                    );
-
-                    result.put(app);
-
-                } catch (Exception ignored) {}
-            }
-
-            return result.toString();
+            return buildSelectedAppsJson();
         }
 
-        // Add app to BRO
+        // OPEN NATIVE ANDROID APP PICKER
+        @JavascriptInterface
+        public void showAppPicker() {
+
+            runOnUiThread(() ->
+                showNativeAppPicker()
+            );
+        }
+
         @JavascriptInterface
         public boolean addApp(String packageName) {
 
             return saveSelectedApp(packageName);
         }
 
-        // Remove app from BRO
         @JavascriptInterface
         public boolean removeApp(String packageName) {
 
             return removeSelectedApp(packageName);
         }
 
-        // Check whether app is added to BRO
         @JavascriptInterface
         public boolean isAppSelected(String packageName) {
 
             return isSelectedApp(packageName);
         }
 
-        // Open only an app selected in BRO
         @JavascriptInterface
         public void openSelectedApp(String packageName) {
 
@@ -630,24 +913,20 @@ public class MainActivity extends Activity {
             });
         }
 
-        // Accessibility status
         @JavascriptInterface
         public boolean isAccessibilityEnabled() {
 
             return isBroAccessibilityEnabled();
         }
 
-        // Open Android Accessibility settings
         @JavascriptInterface
         public void openAccessibilitySettings() {
 
             runOnUiThread(() ->
-                openAccessibilitySettings()
+                MainActivity.this.openAccessibilitySettings()
             );
         }
 
-        // Ask the accessibility service to click visible text.
-        // A true result means request accepted, not click verified.
         @JavascriptInterface
         public boolean clickAppText(String text) {
 
@@ -668,7 +947,6 @@ public class MainActivity extends Activity {
             return true;
         }
 
-        // Go back in supported app screen
         @JavascriptInterface
         public void appGoBack() {
 
@@ -680,7 +958,6 @@ public class MainActivity extends Activity {
             });
         }
 
-        // Dial phone number
         @JavascriptInterface
         public void dial(String number) {
 
@@ -695,7 +972,6 @@ public class MainActivity extends Activity {
             });
         }
 
-        // Compose SMS
         @JavascriptInterface
         public void composeSms(String number, String message) {
 
@@ -715,7 +991,6 @@ public class MainActivity extends Activity {
             });
         }
 
-        // Vibrate
         @JavascriptInterface
         public void vibrate() {
 
