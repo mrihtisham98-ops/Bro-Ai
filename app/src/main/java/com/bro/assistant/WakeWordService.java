@@ -12,7 +12,9 @@ import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
 
 import androidx.core.app.NotificationCompat;
@@ -34,30 +36,33 @@ import java.util.regex.Pattern;
 public class WakeWordService extends Service {
 
     public static final String ACTION_START =
-        "com.bro.assistant.WAKE_START";
+            "com.bro.assistant.WAKE_START";
 
     public static final String ACTION_STOP =
-        "com.bro.assistant.WAKE_STOP";
+            "com.bro.assistant.WAKE_STOP";
 
     public static final String ACTION_RESUME =
-        "com.bro.assistant.WAKE_RESUME";
+            "com.bro.assistant.WAKE_RESUME";
 
     public static final String ACTION_DETECTED =
-        "com.bro.assistant.WAKE_DETECTED";
+            "com.bro.assistant.WAKE_DETECTED";
 
     public static final String ACTION_STATUS =
-        "com.bro.assistant.WAKE_STATUS";
-
-    private static final String PREFS = "bro_voice";
-    private static final String PREF_KEY = "deepgram_key";
+            "com.bro.assistant.WAKE_STATUS";
 
     private static final String CHANNEL_ID = "bro_wake_channel";
     private static final int NOTIFICATION_ID = 501;
 
     private static final int SAMPLE_RATE = 16000;
 
-    private final AtomicBoolean capturing = new AtomicBoolean(false);
-    private final AtomicBoolean wakeDetected = new AtomicBoolean(false);
+    private final AtomicBoolean capturing =
+            new AtomicBoolean(false);
+
+    private final AtomicBoolean wakeDetected =
+            new AtomicBoolean(false);
+
+    private final Handler handler =
+            new Handler(Looper.getMainLooper());
 
     private AudioRecord audioRecord;
     private Thread audioThread;
@@ -69,6 +74,36 @@ public class WakeWordService extends Service {
 
     private String apiKey = "";
 
+    private boolean serviceActive = false;
+    private int reconnectAttempts = 0;
+
+    private static final int MAX_RECONNECT_ATTEMPTS = 10;
+
+    private final Runnable reconnectRunnable = () -> {
+
+        if (!serviceActive || wakeDetected.get()) {
+            return;
+        }
+
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            sendStatus("Deepgram API key missing");
+            return;
+        }
+
+        reconnectAttempts++;
+
+        sendStatus(
+                "Reconnecting to Deepgram... Attempt "
+                        + reconnectAttempts
+        );
+
+        startDeepgramConnection();
+    };
+
+    // --------------------------------------------------
+    // SERVICE CREATE
+    // --------------------------------------------------
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -76,14 +111,22 @@ public class WakeWordService extends Service {
         createNotificationChannel();
 
         httpClient = new OkHttpClient.Builder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(0, TimeUnit.MILLISECONDS)
-            .writeTimeout(0, TimeUnit.MILLISECONDS)
-            .build();
+                .connectTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(0, TimeUnit.MILLISECONDS)
+                .writeTimeout(0, TimeUnit.MILLISECONDS)
+                .build();
     }
 
+    // --------------------------------------------------
+    // SERVICE START
+    // --------------------------------------------------
+
     @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
+    public int onStartCommand(
+            Intent intent,
+            int flags,
+            int startId
+    ) {
 
         if (intent == null) {
             return START_NOT_STICKY;
@@ -92,32 +135,18 @@ public class WakeWordService extends Service {
         String action = intent.getAction();
 
         if (ACTION_STOP.equals(action)) {
+
             stopEverything();
+
             return START_NOT_STICKY;
         }
 
-        if (ACTION_RESUME.equals(action)) {
-            wakeDetected.set(false);
-            startDeepgramConnection();
-            return START_STICKY;
-        }
+        if (
+                ACTION_START.equals(action) ||
+                ACTION_RESUME.equals(action)
+        ) {
 
-        if (ACTION_START.equals(action)) {
-
-            startForegroundNotification("Connecting to BRO voice service");
-
-            apiKey = getSharedPreferences(PREFS, MODE_PRIVATE)
-                .getString(PREF_KEY, "");
-
-            if (apiKey == null || apiKey.trim().isEmpty()) {
-                sendStatus("Deepgram API key missing");
-                stopEverything();
-                return START_NOT_STICKY;
-            }
-
-            wakeDetected.set(false);
-            acquireWakeLock();
-            startDeepgramConnection();
+            startListeningService();
 
             return START_STICKY;
         }
@@ -125,26 +154,81 @@ public class WakeWordService extends Service {
         return START_NOT_STICKY;
     }
 
+    private void startListeningService() {
+
+        serviceActive = true;
+
+        handler.removeCallbacks(reconnectRunnable);
+
+        wakeDetected.set(false);
+
+        reconnectAttempts = 0;
+
+        // Foreground notification must start immediately.
+        try {
+
+            startForegroundNotification(
+                    "Connecting to Deepgram..."
+            );
+
+        } catch (Exception error) {
+
+            sendStatus(
+                    "Foreground service error: "
+                            + error.getMessage()
+            );
+
+            serviceActive = false;
+
+            stopSelf();
+
+            return;
+        }
+
+        // IMPORTANT:
+        // Read key from the same encrypted vault used by MainActivity.
+        apiKey = MainActivity.ApiKeyVault.get(
+                getApplicationContext(),
+                "deepgram"
+        );
+
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+
+            sendStatus(
+                    "Deepgram API key missing. Save your key in Deepgram Settings."
+            );
+
+            stopEverything();
+
+            return;
+        }
+
+        acquireWakeLock();
+
+        startDeepgramConnection();
+    }
+
     // --------------------------------------------------
-    // NOTIFICATION
+    // NOTIFICATION CHANNEL
     // --------------------------------------------------
 
     private void createNotificationChannel() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 
-            NotificationChannel channel = new NotificationChannel(
-                CHANNEL_ID,
-                "BRO Always Listening",
-                NotificationManager.IMPORTANCE_LOW
-            );
+            NotificationChannel channel =
+                    new NotificationChannel(
+                            CHANNEL_ID,
+                            "BRO Always Listening",
+                            NotificationManager.IMPORTANCE_LOW
+                    );
 
             channel.setDescription(
-                "Shows when BRO is listening for its wake word."
+                    "Shows when BRO is listening for its wake word."
             );
 
             NotificationManager manager =
-                getSystemService(NotificationManager.class);
+                    getSystemService(NotificationManager.class);
 
             if (manager != null) {
                 manager.createNotificationChannel(channel);
@@ -152,63 +236,83 @@ public class WakeWordService extends Service {
         }
     }
 
+    // --------------------------------------------------
+    // FOREGROUND NOTIFICATION
+    // --------------------------------------------------
+
     private void startForegroundNotification(String message) {
 
-        Intent openIntent = new Intent(this, MainActivity.class);
+        Intent openIntent =
+                new Intent(this, MainActivity.class);
 
-        PendingIntent pendingIntent = PendingIntent.getActivity(
-            this,
-            100,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT |
-                (Build.VERSION.SDK_INT >= 23
-                    ? PendingIntent.FLAG_IMMUTABLE
-                    : 0)
-        );
+        PendingIntent pendingIntent =
+                PendingIntent.getActivity(
+                        this,
+                        100,
+                        openIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT |
+                                (Build.VERSION.SDK_INT >= 23
+                                        ? PendingIntent.FLAG_IMMUTABLE
+                                        : 0)
+                );
 
-        Intent stopIntent = new Intent(this, WakeWordService.class);
+        Intent stopIntent =
+                new Intent(this, WakeWordService.class);
+
         stopIntent.setAction(ACTION_STOP);
 
-        PendingIntent stopPendingIntent = PendingIntent.getService(
-            this,
-            101,
-            stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT |
-                (Build.VERSION.SDK_INT >= 23
-                    ? PendingIntent.FLAG_IMMUTABLE
-                    : 0)
-        );
+        PendingIntent stopPendingIntent =
+                PendingIntent.getService(
+                        this,
+                        101,
+                        stopIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT |
+                                (Build.VERSION.SDK_INT >= 23
+                                        ? PendingIntent.FLAG_IMMUTABLE
+                                        : 0)
+                );
 
         Notification notification =
-            new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.drawable.bro_icon)
-                .setContentTitle("BRO is active")
-                .setContentText(message)
-                .setContentIntent(pendingIntent)
-                .setOngoing(true)
-                .setCategory(NotificationCompat.CATEGORY_SERVICE)
-                .addAction(
-                    android.R.drawable.ic_media_pause,
-                    "STOP",
-                    stopPendingIntent
-                )
-                .build();
+                new NotificationCompat.Builder(this, CHANNEL_ID)
+                        .setSmallIcon(R.drawable.bro_icon)
+                        .setContentTitle("BRO is active")
+                        .setContentText(message)
+                        .setContentIntent(pendingIntent)
+                        .setOngoing(true)
+                        .setCategory(
+                                NotificationCompat.CATEGORY_SERVICE
+                        )
+                        .setPriority(
+                                NotificationCompat.PRIORITY_LOW
+                        )
+                        .addAction(
+                                android.R.drawable.ic_media_pause,
+                                "STOP",
+                                stopPendingIntent
+                        )
+                        .build();
 
         if (Build.VERSION.SDK_INT >= 29) {
 
             startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
             );
 
         } else {
 
-            startForeground(NOTIFICATION_ID, notification);
+            startForeground(
+                    NOTIFICATION_ID,
+                    notification
+            );
         }
     }
 
     private void updateNotification(String message) {
+
+        if (!serviceActive) return;
+
         startForegroundNotification(message);
     }
 
@@ -221,20 +325,28 @@ public class WakeWordService extends Service {
         try {
 
             PowerManager manager =
-                (PowerManager) getSystemService(POWER_SERVICE);
+                    (PowerManager) getSystemService(POWER_SERVICE);
 
-            if (manager != null && wakeLock == null) {
+            if (manager != null) {
 
-                wakeLock = manager.newWakeLock(
-                    PowerManager.PARTIAL_WAKE_LOCK,
-                    "BRO:WakeWordLock"
-                );
+                if (wakeLock == null) {
 
-                wakeLock.acquire();
+                    wakeLock = manager.newWakeLock(
+                            PowerManager.PARTIAL_WAKE_LOCK,
+                            "BRO:WakeWordLock"
+                    );
+                }
+
+                if (!wakeLock.isHeld()) {
+                    wakeLock.acquire();
+                }
             }
 
         } catch (Exception error) {
-            sendStatus("Wake lock error: " + error.getMessage());
+
+            sendStatus(
+                    "Wake lock error: " + error.getMessage()
+            );
         }
     }
 
@@ -242,7 +354,10 @@ public class WakeWordService extends Service {
 
         try {
 
-            if (wakeLock != null && wakeLock.isHeld()) {
+            if (
+                    wakeLock != null &&
+                    wakeLock.isHeld()
+            ) {
                 wakeLock.release();
             }
 
@@ -257,85 +372,186 @@ public class WakeWordService extends Service {
 
     private void startDeepgramConnection() {
 
-        if (wakeDetected.get()) return;
+        if (!serviceActive || wakeDetected.get()) {
+            return;
+        }
 
-        closeConnection();
+        stopAudioCapture();
+
+        WebSocket previousSocket = webSocket;
+        webSocket = null;
+
+        if (previousSocket != null) {
+            previousSocket.close(1000, "Reconnecting");
+        }
 
         sendStatus("Connecting to Deepgram...");
 
         String url =
-            "wss://api.deepgram.com/v1/listen" +
-            "?model=nova-3" +
-            "&language=multi" +
-            "&encoding=linear16" +
-            "&sample_rate=16000" +
-            "&channels=1" +
-            "&interim_results=true" +
-            "&endpointing=300" +
-            "&vad_events=true";
+                "wss://api.deepgram.com/v1/listen" +
+                "?model=nova-3" +
+                "&language=multi" +
+                "&encoding=linear16" +
+                "&sample_rate=16000" +
+                "&channels=1" +
+                "&interim_results=true" +
+                "&endpointing=300" +
+                "&vad_events=true";
 
-        Request request = new Request.Builder()
-            .url(url)
-            .addHeader("Authorization", "Token " + apiKey)
-            .build();
+        Request request =
+                new Request.Builder()
+                        .url(url)
+                        .addHeader(
+                                "Authorization",
+                                "Token " + apiKey
+                        )
+                        .build();
 
         webSocket = httpClient.newWebSocket(
-            request,
-            new WebSocketListener() {
+                request,
+                new WebSocketListener() {
 
-                @Override
-                public void onOpen(
-                    WebSocket socket,
-                    Response response
-                ) {
+                    @Override
+                    public void onOpen(
+                            WebSocket socket,
+                            Response response
+                    ) {
 
-                    if (wakeDetected.get()) {
-                        socket.close(1000, "Wake already detected");
-                        return;
+                        if (
+                                !serviceActive ||
+                                wakeDetected.get()
+                        ) {
+
+                            socket.close(
+                                    1000,
+                                    "Service stopped"
+                            );
+
+                            return;
+                        }
+
+                        reconnectAttempts = 0;
+
+                        sendStatus(
+                                "BRO is listening online"
+                        );
+
+                        updateNotification(
+                                "Listening for BRO wake word"
+                        );
+
+                        startAudioCapture();
                     }
 
-                    sendStatus("BRO is listening online");
-                    updateNotification("Listening for BRO wake word");
+                    @Override
+                    public void onMessage(
+                            WebSocket socket,
+                            String text
+                    ) {
 
-                    startAudioCapture();
+                        if (serviceActive && !wakeDetected.get()) {
+                            processTranscript(text);
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(
+                            WebSocket socket,
+                            Throwable error,
+                            Response response
+                    ) {
+
+                        stopAudioCapture();
+
+                        if (!serviceActive || wakeDetected.get()) {
+                            return;
+                        }
+
+                        int responseCode =
+                                response != null
+                                        ? response.code()
+                                        : -1;
+
+                        if (responseCode == 401 ||
+                                responseCode == 403) {
+
+                            sendStatus(
+                                    "Deepgram authentication failed. Check your API key and permissions."
+                            );
+
+                            updateNotification(
+                                    "Deepgram API authentication failed"
+                            );
+
+                            return;
+                        }
+
+                        sendStatus(
+                                "Deepgram connection error: "
+                                        + error.getMessage()
+                        );
+
+                        updateNotification(
+                                "Connection lost. Reconnecting..."
+                        );
+
+                        scheduleReconnect();
+                    }
+
+                    @Override
+                    public void onClosed(
+                            WebSocket socket,
+                            int code,
+                            String reason
+                    ) {
+
+                        stopAudioCapture();
+
+                        if (
+                                serviceActive &&
+                                !wakeDetected.get()
+                        ) {
+
+                            sendStatus(
+                                    "Deepgram connection closed: "
+                                            + reason
+                            );
+
+                            scheduleReconnect();
+                        }
+                    }
                 }
+        );
+    }
 
-                @Override
-                public void onMessage(
-                    WebSocket socket,
-                    String text
-                ) {
+    // --------------------------------------------------
+    // AUTOMATIC RECONNECT
+    // --------------------------------------------------
 
-                    processTranscript(text);
-                }
+    private void scheduleReconnect() {
 
-                @Override
-                public void onFailure(
-                    WebSocket socket,
-                    Throwable error,
-                    Response response
-                ) {
+        if (!serviceActive || wakeDetected.get()) {
+            return;
+        }
 
-                    stopAudioCapture();
+        if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
 
-                    sendStatus(
-                        "Deepgram connection error: " +
-                        error.getMessage()
-                    );
+            sendStatus(
+                    "Unable to reconnect. Please restart BRO listening."
+            );
 
-                    updateNotification("Voice connection error");
-                }
+            updateNotification(
+                    "Connection stopped. Restart listening."
+            );
 
-                @Override
-                public void onClosed(
-                    WebSocket socket,
-                    int code,
-                    String reason
-                ) {
+            return;
+        }
 
-                    stopAudioCapture();
-                }
-            }
+        handler.removeCallbacks(reconnectRunnable);
+
+        handler.postDelayed(
+                reconnectRunnable,
+                3000
         );
     }
 
@@ -345,41 +561,65 @@ public class WakeWordService extends Service {
 
     private void startAudioCapture() {
 
-        if (capturing.get() || wakeDetected.get()) return;
+        if (
+                capturing.get() ||
+                wakeDetected.get() ||
+                !serviceActive
+        ) {
+            return;
+        }
 
         try {
 
-            int minimumBuffer = AudioRecord.getMinBufferSize(
-                SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT
-            );
+            int minimumBuffer =
+                    AudioRecord.getMinBufferSize(
+                            SAMPLE_RATE,
+                            AudioFormat.CHANNEL_IN_MONO,
+                            AudioFormat.ENCODING_PCM_16BIT
+                    );
 
             if (minimumBuffer <= 0) {
-                sendStatus("Microphone buffer initialization failed");
+
+                sendStatus(
+                        "Microphone buffer initialization failed"
+                );
+
+                scheduleReconnect();
+
                 return;
             }
 
-            int bufferSize = Math.max(minimumBuffer, 4096);
+            int bufferSize =
+                    Math.max(minimumBuffer, 4096);
 
-            audioRecord = new AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                bufferSize * 2
-            );
+            AudioRecord recorder =
+                    new AudioRecord(
+                            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                            SAMPLE_RATE,
+                            AudioFormat.CHANNEL_IN_MONO,
+                            AudioFormat.ENCODING_PCM_16BIT,
+                            bufferSize * 2
+                    );
 
             if (
-                audioRecord.getState() !=
-                AudioRecord.STATE_INITIALIZED
+                    recorder.getState() !=
+                    AudioRecord.STATE_INITIALIZED
             ) {
-                sendStatus("Microphone initialization failed");
-                stopAudioCapture();
+
+                recorder.release();
+
+                sendStatus(
+                        "Microphone initialization failed"
+                );
+
+                scheduleReconnect();
+
                 return;
             }
 
-            audioRecord.startRecording();
+            recorder.startRecording();
+
+            audioRecord = recorder;
 
             capturing.set(true);
 
@@ -387,33 +627,69 @@ public class WakeWordService extends Service {
 
                 byte[] buffer = new byte[bufferSize];
 
-                while (capturing.get() && !wakeDetected.get()) {
+                while (
+                        capturing.get() &&
+                        !wakeDetected.get() &&
+                        serviceActive
+                ) {
 
-                    AudioRecord recorder = audioRecord;
+                    AudioRecord currentRecorder =
+                            audioRecord;
 
-                    if (recorder == null) break;
+                    if (currentRecorder == null) {
+                        break;
+                    }
 
-                    int read = recorder.read(
-                        buffer,
-                        0,
-                        buffer.length
-                    );
+                    int read;
+
+                    try {
+
+                        read = currentRecorder.read(
+                                buffer,
+                                0,
+                                buffer.length
+                        );
+
+                    } catch (Exception error) {
+
+                        sendStatus(
+                                "Audio read error: "
+                                        + error.getMessage()
+                        );
+
+                        break;
+                    }
 
                     if (read > 0) {
 
                         WebSocket socket = webSocket;
 
-                        if (socket != null && capturing.get()) {
+                        if (
+                                socket != null &&
+                                capturing.get()
+                        ) {
 
-                            socket.send(
-                                ByteString.of(buffer, 0, read)
+                            boolean sent = socket.send(
+                                    ByteString.of(
+                                            buffer,
+                                            0,
+                                            read
+                                    )
                             );
+
+                            if (!sent) {
+                                sendStatus(
+                                        "Audio transmission failed"
+                                );
+
+                                break;
+                            }
                         }
 
                     } else if (read < 0) {
 
                         sendStatus(
-                            "Microphone read error: " + read
+                                "Microphone read error: " + read
                         );
 
                         break;
@@ -424,18 +700,25 @@ public class WakeWordService extends Service {
 
             audioThread.start();
 
+            sendStatus("Microphone connected. Listening for BRO...");
+
         } catch (SecurityException error) {
 
-            sendStatus("Microphone permission denied");
+            sendStatus(
+                    "Microphone permission denied"
+            );
+
             stopAudioCapture();
 
         } catch (Exception error) {
 
             sendStatus(
-                "Microphone error: " + error.getMessage()
+                    "Microphone error: " + error.getMessage()
             );
 
             stopAudioCapture();
+
+            scheduleReconnect();
         }
     }
 
@@ -443,23 +726,26 @@ public class WakeWordService extends Service {
 
         capturing.set(false);
 
-        try {
+        AudioRecord recorder = audioRecord;
+        audioRecord = null;
 
-            if (audioRecord != null) {
+        if (recorder != null) {
+
+            try {
 
                 if (
-                    audioRecord.getRecordingState() ==
-                    AudioRecord.RECORDSTATE_RECORDING
+                        recorder.getRecordingState() ==
+                        AudioRecord.RECORDSTATE_RECORDING
                 ) {
-                    audioRecord.stop();
+                    recorder.stop();
                 }
 
-                audioRecord.release();
-            }
+            } catch (Exception ignored) {}
 
-        } catch (Exception ignored) {}
-
-        audioRecord = null;
+            try {
+                recorder.release();
+            } catch (Exception ignored) {}
+        }
     }
 
     // --------------------------------------------------
@@ -470,42 +756,66 @@ public class WakeWordService extends Service {
 
         try {
 
-            JSONObject response = new JSONObject(jsonText);
+            JSONObject response =
+                    new JSONObject(jsonText);
 
-            if (!"Results".equals(response.optString("type"))) {
+            if (
+                    !"Results".equals(
+                            response.optString("type")
+                    )
+            ) {
                 return;
             }
 
-            JSONObject channel = response.optJSONObject("channel");
+            JSONObject channel =
+                    response.optJSONObject("channel");
 
             if (channel == null) return;
 
             JSONArray alternatives =
-                channel.optJSONArray("alternatives");
+                    channel.optJSONArray("alternatives");
 
-            if (alternatives == null || alternatives.length() == 0) {
+            if (
+                    alternatives == null ||
+                    alternatives.length() == 0
+            ) {
                 return;
             }
 
-            JSONObject first = alternatives.getJSONObject(0);
+            JSONObject first =
+                    alternatives.getJSONObject(0);
 
             String transcript =
-                first.optString("transcript", "").trim();
+                    first.optString(
+                            "transcript",
+                            ""
+                    ).trim();
 
             if (transcript.isEmpty()) return;
 
-            boolean isFinal = response.optBoolean("is_final", false);
+            boolean isFinal =
+                    response.optBoolean(
+                            "is_final",
+                            false
+                    );
+
             boolean speechFinal =
-                response.optBoolean("speech_final", false);
+                    response.optBoolean(
+                            "speech_final",
+                            false
+                    );
 
-            if (!isFinal && !speechFinal) return;
+            if (!isFinal && !speechFinal) {
+                return;
+            }
 
-            String normalized = transcript.toLowerCase().trim();
-
-            boolean detected = Pattern.compile(
-                "(^|[^a-z])bro([^a-z]|$)",
-                Pattern.CASE_INSENSITIVE
-            ).matcher(normalized).find();
+            boolean detected =
+                    Pattern.compile(
+                            "(^|[^a-z])bro([^a-z]|$)",
+                            Pattern.CASE_INSENSITIVE
+                    )
+                    .matcher(transcript)
+                    .find();
 
             if (detected) {
                 activateBRO(transcript);
@@ -514,38 +824,64 @@ public class WakeWordService extends Service {
         } catch (Exception error) {
 
             android.util.Log.e(
-                "BRO_WAKE",
-                "Transcript parse error",
-                error
+                    "BRO_WAKE",
+                    "Transcript parse error",
+                    error
             );
         }
     }
 
+    // --------------------------------------------------
+    // ACTIVATE BRO
+    // --------------------------------------------------
+
     private void activateBRO(String transcript) {
 
-        if (!wakeDetected.compareAndSet(false, true)) return;
+        if (
+                !wakeDetected.compareAndSet(
+                        false,
+                        true
+                )
+        ) {
+            return;
+        }
+
+        handler.removeCallbacks(reconnectRunnable);
 
         stopAudioCapture();
 
         WebSocket socket = webSocket;
+        webSocket = null;
 
         if (socket != null) {
-            socket.send("{\"type\":\"CloseStream\"}");
-            socket.close(1000, "BRO wake word detected");
-            webSocket = null;
+
+            socket.send(
+                    "{\"type\":\"CloseStream\"}"
+            );
+
+            socket.close(
+                    1000,
+                    "BRO wake word detected"
+            );
         }
 
         updateNotification("BRO activated");
 
-        Intent intent = new Intent(ACTION_DETECTED);
+        Intent intent =
+                new Intent(ACTION_DETECTED);
 
         intent.setPackage(getPackageName());
 
-        intent.putExtra("transcript", transcript);
+        intent.putExtra(
+                "transcript",
+                transcript
+        );
 
         sendBroadcast(intent);
 
-        sendStatus("BRO wake word detected");
+        sendStatus(
+                "BRO wake word detected"
+        );
     }
 
     // --------------------------------------------------
@@ -554,11 +890,16 @@ public class WakeWordService extends Service {
 
     private void sendStatus(String message) {
 
-        Intent intent = new Intent(ACTION_STATUS);
+        Intent intent =
+                new Intent(ACTION_STATUS);
 
         intent.setPackage(getPackageName());
 
-        intent.putExtra("message", message);
+        // MainActivity reads "status", so use the same key.
+        intent.putExtra(
+                "status",
+                message
+        );
 
         sendBroadcast(intent);
     }
@@ -571,19 +912,24 @@ public class WakeWordService extends Service {
 
         stopAudioCapture();
 
-        try {
+        WebSocket socket = webSocket;
+        webSocket = null;
 
-            if (webSocket != null) {
-                webSocket.close(1000, "Connection closed");
-                webSocket = null;
-            }
+        if (socket != null) {
 
-        } catch (Exception ignored) {}
+            try {
+                socket.close(1000, "Connection closed");
+            } catch (Exception ignored) {}
+        }
     }
 
     private void stopEverything() {
 
+        serviceActive = false;
+
         wakeDetected.set(true);
+
+        handler.removeCallbacks(reconnectRunnable);
 
         closeConnection();
 
@@ -594,15 +940,29 @@ public class WakeWordService extends Service {
         stopSelf();
     }
 
+    // --------------------------------------------------
+    // SERVICE DESTROY
+    // --------------------------------------------------
+
     @Override
     public void onDestroy() {
 
+        serviceActive = false;
+
+        handler.removeCallbacks(reconnectRunnable);
+
         closeConnection();
+
         releaseWakeLock();
 
         if (httpClient != null) {
-            httpClient.dispatcher().executorService().shutdown();
-            httpClient.connectionPool().evictAll();
+
+            httpClient.dispatcher()
+                    .executorService()
+                    .shutdown();
+
+            httpClient.connectionPool()
+                    .evictAll();
         }
 
         super.onDestroy();
