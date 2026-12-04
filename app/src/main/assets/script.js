@@ -429,22 +429,18 @@
 
     appPickerList.style.display = 'none';
 
-    addAppButton.addEventListener('click', () => {
-      if (appPickerList.style.display === 'none') {
-        appPickerList.style.display = 'block';
-        addAppButton.textContent = 'CLOSE APP LIST';
+addAppButton.addEventListener('click', (event) => {
+    event.preventDefault();
 
-        setAppStatus(
-          'Choose an installed app to add or remove it.'
-        );
-
-        renderAppPicker();
-
-      } else {
-        appPickerList.style.display = 'none';
-        addAppButton.textContent = '+ ADD APP';
-      }
-    });
+    if (
+        window.BroNative &&
+        typeof window.BroNative.showAppPicker === 'function'
+    ) {
+        window.BroNative.showAppPicker();
+    } else {
+        setAppStatus('Native Android App Picker is not connected.');
+    }
+});
 
     renderSelectedApps();
   }
