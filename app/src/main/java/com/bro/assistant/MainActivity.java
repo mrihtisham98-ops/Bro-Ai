@@ -122,17 +122,16 @@ public class MainActivity extends Activity {
                 callback("broWakeDetected", transcript);
 
                 callback(
-               "broWakeStatus",
-               "BRO detected. Listening..."
-               );
+                        "broWakeStatus",
+                        "BRO detected. Listening..."
+                );
 
-               startRecognition(
-               Locale.getDefault().toLanguageTag()
-               );
+                startRecognition(
+                        Locale.getDefault().toLanguageTag()
+                );
 
             } else if (ACTION_STATUS.equals(action)) {
 
-                // WakeWordService sends status using this exact key.
                 String status =
                         intent.getStringExtra("status");
 
@@ -204,37 +203,44 @@ public class MainActivity extends Activity {
                         new UtteranceProgressListener() {
 
                     @Override
-                    public void onStart(String utteranceId) {}
+                    public void onStart(String utteranceId) {
+                    }
 
                     @Override
-public void onDone(String utteranceId) {
+                    public void onDone(String utteranceId) {
 
-    if (!"BRO_UTTERANCE".equals(utteranceId)) {
-        return;
-    }
+                        if (!"BRO_UTTERANCE".equals(utteranceId)) {
+                            return;
+                        }
 
-    runOnUiThread(() -> {
+                        runOnUiThread(() -> {
 
-        if (wakeCommandActive && isWakeListeningEnabled()) {
-            resumeWakeService();
-        }
-    });
-}
+                            if (
+                                    wakeCommandActive &&
+                                    isWakeListeningEnabled()
+                            ) {
+                                resumeWakeService();
+                            }
+                        });
+                    }
 
                     @Override
-public void onError(String utteranceId) {
+                    public void onError(String utteranceId) {
 
-    if (!"BRO_UTTERANCE".equals(utteranceId)) {
-        return;
-    }
+                        if (!"BRO_UTTERANCE".equals(utteranceId)) {
+                            return;
+                        }
 
-    runOnUiThread(() -> {
+                        runOnUiThread(() -> {
 
-        if (wakeCommandActive && isWakeListeningEnabled()) {
-            resumeWakeService();
-        }
-    });
-}
+                            if (
+                                    wakeCommandActive &&
+                                    isWakeListeningEnabled()
+                            ) {
+                                resumeWakeService();
+                            }
+                        });
+                    }
                 });
             }
         });
@@ -249,6 +255,8 @@ public void onError(String utteranceId) {
         if (web == null) return;
 
         web.post(() -> {
+
+            if (web == null) return;
 
             String safeValue = JSONObject.quote(value);
 
@@ -267,6 +275,8 @@ public void onError(String utteranceId) {
 
         web.post(() -> {
 
+            if (web == null) return;
+
             web.evaluateJavascript(
                     "window." + function +
                     " && window." + function +
@@ -284,17 +294,13 @@ public void onError(String utteranceId) {
 
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
 
-    callback(
-            "broSpeechError",
-            "Speech recognition is not available on this device"
-    );
+            callback(
+                    "broSpeechError",
+                    "Speech recognition is not available on this device"
+            );
 
-    if (wakeCommandActive && isWakeListeningEnabled()) {
-        resumeWakeService();
-    }
-
-    return;
-}
+            return;
+        }
 
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -309,7 +315,11 @@ public void onError(String utteranceId) {
 
         if (recognizer != null) {
 
-            recognizer.destroy();
+            try {
+                recognizer.destroy();
+            } catch (Exception ignored) {
+            }
+
             recognizer = null;
         }
 
@@ -324,13 +334,16 @@ public void onError(String utteranceId) {
             }
 
             @Override
-            public void onBeginningOfSpeech() {}
+            public void onBeginningOfSpeech() {
+            }
 
             @Override
-            public void onRmsChanged(float rmsdB) {}
+            public void onRmsChanged(float rmsdB) {
+            }
 
             @Override
-            public void onBufferReceived(byte[] buffer) {}
+            public void onBufferReceived(byte[] buffer) {
+            }
 
             @Override
             public void onEndOfSpeech() {
@@ -338,58 +351,56 @@ public void onError(String utteranceId) {
             }
 
             @Override
-public void onError(int error) {
+            public void onError(int error) {
 
-    callback(
-            "broSpeechError",
-            "Speech error: " + error
-    );
+                callback(
+                        "broSpeechError",
+                        "Speech error: " + error
+                );
 
-    if (wakeCommandActive && isWakeListeningEnabled()) {
+                callback(
+                        "broWakeStatus",
+                        "Speech recognition failed"
+                );
 
-        callback(
-                "broWakeStatus",
-                "Speech failed. Restarting BRO listening..."
-        );
-
-        resumeWakeService();
-    }
-}
+                // JavaScript can speak an error response.
+                // Wake listening resumes after BRO_UTTERANCE finishes.
+            }
 
             @Override
-public void onResults(Bundle results) {
+            public void onResults(Bundle results) {
 
-    ArrayList<String> matches =
-            results.getStringArrayList(
-                    SpeechRecognizer.RESULTS_RECOGNITION
-            );
+                ArrayList<String> matches =
+                        results.getStringArrayList(
+                                SpeechRecognizer.RESULTS_RECOGNITION
+                        );
 
-    if (matches != null && !matches.isEmpty()) {
+                if (matches != null && !matches.isEmpty()) {
 
-        callback(
-                "broSpeechResult",
-                matches.get(0)
-        );
+                    callback(
+                            "broSpeechResult",
+                            matches.get(0)
+                    );
 
-    } else {
+                } else {
 
-        callback(
-                "broSpeechError",
-                "I could not understand your command. Please try again."
-        );
+                    callback(
+                            "broSpeechError",
+                            "I could not understand your command. Please try again."
+                    );
 
-        if (wakeCommandActive && isWakeListeningEnabled()) {
-
-            resumeWakeService();
-        }
-    }
-}
+                    // Do not resume here.
+                    // JavaScript/TTS handles the recovery response.
+                }
+            }
 
             @Override
-            public void onPartialResults(Bundle results) {}
+            public void onPartialResults(Bundle results) {
+            }
 
             @Override
-            public void onEvent(int eventType, Bundle params) {}
+            public void onEvent(int eventType, Bundle params) {
+            }
         });
 
         Intent intent = new Intent(
@@ -415,21 +426,18 @@ public void onResults(Bundle results) {
 
         try {
 
-    recognizer.startListening(intent);
+            recognizer.startListening(intent);
 
-} catch (Exception error) {
+        } catch (Exception error) {
 
-    callback(
-            "broSpeechError",
-            "Could not start speech recognition: "
-                    + error.getMessage()
-    );
+            callback(
+                    "broSpeechError",
+                    "Could not start speech recognition: "
+                            + error.getMessage()
+            );
 
-    if (wakeCommandActive && isWakeListeningEnabled()) {
-
-        resumeWakeService();
-    }
-}
+            // Let JavaScript handle the error response.
+        }
     }
 
     // --------------------------------------------------
@@ -784,57 +792,58 @@ public void onResults(Bundle results) {
     // RESUME WAKE SERVICE
     // --------------------------------------------------
 
-private void resumeWakeService() {
+    private void resumeWakeService() {
 
-    if (!wakeCommandActive) return;
+        if (!wakeCommandActive) return;
 
-    if (!isWakeListeningEnabled()) {
-        wakeCommandActive = false;
-        return;
-    }
-
-    Intent intent = new Intent(
-            this,
-            WakeWordService.class
-    );
-
-    intent.setAction(ACTION_RESUME);
-
-    try {
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-
-            startForegroundService(intent);
-
-        } else {
-
-            startService(intent);
+        if (!isWakeListeningEnabled()) {
+            wakeCommandActive = false;
+            return;
         }
 
-        wakeCommandActive = false;
-
-        callback(
-                "broWakeStatus",
-                "BRO listening again..."
+        Intent intent = new Intent(
+                this,
+                WakeWordService.class
         );
 
-    } catch (Exception error) {
+        intent.setAction(ACTION_RESUME);
 
-        callback(
-                "broWakeStatus",
-                "Could not resume listening: "
-                        + error.getMessage()
-        );
+        try {
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+
+                startForegroundService(intent);
+
+            } else {
+
+                startService(intent);
+            }
+
+            wakeCommandActive = false;
+
+            callback(
+                    "broWakeStatus",
+                    "BRO listening again..."
+            );
+
+        } catch (Exception error) {
+
+            callback(
+                    "broWakeStatus",
+                    "Could not resume listening: "
+                            + error.getMessage()
+            );
+        }
     }
-}
 
     // --------------------------------------------------
     // STOP WAKE SERVICE
     // --------------------------------------------------
 
     private void stopWakeService() {
-      
+
         wakeCommandActive = false;
+
         setWakeListeningEnabled(false);
 
         Intent intent = new Intent(
@@ -846,16 +855,17 @@ private void resumeWakeService() {
 
         try {
 
-            // Directly stop the running service.
-            // Its onDestroy() performs audio and wake-lock cleanup.
             boolean stopped = stopService(intent);
 
             if (!stopped) {
+
                 callback(
                         "broWakeStatus",
                         "BRO listening service was not running"
                 );
+
             } else {
+
                 callback(
                         "broWakeStatus",
                         "BRO Always Listening stopped"
@@ -1069,7 +1079,8 @@ private void resumeWakeService() {
 
                 apps.put(app);
 
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
 
         return apps;
@@ -1134,7 +1145,8 @@ private void resumeWakeService() {
 
                 result.put(app);
 
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
 
         return result.toString();
@@ -1508,19 +1520,22 @@ private void resumeWakeService() {
 
             runOnUiThread(() -> {
 
-                if (!ttsReady) {
+                if (!ttsReady || tts == null) {
 
-             callback(
-            "broSpeechError",
-            "Text-to-speech is not ready"
-          );
+                    callback(
+                            "broSpeechError",
+                            "Text-to-speech is not ready"
+                    );
 
-           if (wakeCommandActive && isWakeListeningEnabled()) {
-            resumeWakeService();
-           }
+                    if (
+                            wakeCommandActive &&
+                            isWakeListeningEnabled()
+                    ) {
+                        resumeWakeService();
+                    }
 
-            return;
-            }
+                    return;
+                }
 
                 if (language != null && !language.isEmpty()) {
 
@@ -1529,27 +1544,26 @@ private void resumeWakeService() {
                     );
                 }
 
-                
-                     int speechResult = tts.speak(
-        text,
-        TextToSpeech.QUEUE_FLUSH,
-        null,
-        "BRO_UTTERANCE"
-);
+                int speechResult = tts.speak(
+                        text,
+                        TextToSpeech.QUEUE_FLUSH,
+                        null,
+                        "BRO_UTTERANCE"
+                );
 
-if (
-        speechResult == TextToSpeech.ERROR &&
-        wakeCommandActive &&
-        isWakeListeningEnabled()
-) {
+                if (
+                        speechResult == TextToSpeech.ERROR &&
+                        wakeCommandActive &&
+                        isWakeListeningEnabled()
+                ) {
 
-    callback(
-            "broSpeechError",
-            "BRO speech could not start"
-    );
+                    callback(
+                            "broSpeechError",
+                            "BRO speech could not start"
+                    );
 
-    resumeWakeService();
-}
+                    resumeWakeService();
+                }
             });
         }
 
@@ -1835,32 +1849,32 @@ if (
 
         if (requestCode == MIC_REQUEST) {
 
-    if (
-            results.length > 0 &&
-            results[0] == PackageManager.PERMISSION_GRANTED
-    ) {
+            if (
+                    results.length > 0 &&
+                    results[0] == PackageManager.PERMISSION_GRANTED
+            ) {
 
-        startRecognition(
-                Locale.getDefault().toLanguageTag()
-        );
+                startRecognition(
+                        Locale.getDefault().toLanguageTag()
+                );
 
-    } else {
+            } else {
 
-        wakeCommandActive = false;
+                wakeCommandActive = false;
 
-        callback(
-                "broSpeechError",
-                "Microphone permission denied. Please allow microphone access."
-        );
+                callback(
+                        "broSpeechError",
+                        "Microphone permission denied. Please allow microphone access."
+                );
 
-        callback(
-                "broWakeStatus",
-                "Microphone permission is required"
-        );
-    }
+                callback(
+                        "broWakeStatus",
+                        "Microphone permission is required"
+                );
+            }
 
-    return;
-}
+            return;
+        }
 
         if (requestCode == WAKE_PERMISSION_REQUEST) {
 
@@ -1910,14 +1924,20 @@ if (
 
             try {
                 unregisterReceiver(wakeReceiver);
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
 
             wakeReceiverRegistered = false;
         }
 
         if (recognizer != null) {
 
-            recognizer.destroy();
+            try {
+                recognizer.cancel();
+                recognizer.destroy();
+            } catch (Exception ignored) {
+            }
+
             recognizer = null;
         }
 
