@@ -90,10 +90,390 @@
     return;
   }
 
+  // --------------------------------------------------
+  // ENCRYPTED ANDROID API KEY STORAGE
+  // --------------------------------------------------
+
+  function nativeKeyMethod(method, ...args) {
+    try {
+      if (
+        !window.BroNative ||
+        typeof window.BroNative[method] !== 'function'
+      ) {
+        throw new Error('Android encrypted key storage is unavailable.');
+      }
+
+      return window.BroNative[method](...args);
+    } catch (error) {
+      console.error('BRO key storage:', error);
+      throw error;
+    }
+  }
+
+  function saveEncryptedKey(provider, key) {
+    const result = nativeKeyMethod('saveApiKey', provider, key);
+
+    if (result === false) {
+      throw new Error('Android could not save the API key.');
+    }
+
+    return true;
+  }
+
+  function getEncryptedKey(provider) {
+    const result = nativeKeyMethod('getApiKey', provider);
+
+    if (typeof result !== 'string') {
+      return '';
+    }
+
+    return result;
+  }
+
+  function deleteEncryptedKey(provider) {
+    const result = nativeKeyMethod('deleteApiKey', provider);
+
+    if (result === false) {
+      throw new Error('Android could not delete the API key.');
+    }
+
+    return true;
+  }
+
+  // Migrate an older key from localStorage to encrypted Android storage.
+  // The old localStorage value is removed only after a successful save.
+  function migrateOldKey(provider) {
+    try {
+      const oldKey = localStorage.getItem('bro-api-key');
+
+      if (!oldKey) return;
+
+      const existing = getEncryptedKey(provider);
+
+      if (!existing) {
+        saveEncryptedKey(provider, oldKey);
+      }
+
+      localStorage.removeItem('bro-api-key');
+    } catch (error) {
+      console.warn('BRO: Old API key migration was not completed:', error);
+    }
+  }
+
+  migrateOldKey(config.provider);
+
+  // --------------------------------------------------
+  // AI PROFILE STORAGE
+  // --------------------------------------------------
+
+  let profiles = readJSON('bro-ai-profiles', []);
+
+  if (!Array.isArray(profiles)) {
+    profiles = [];
+  }
+
+  profiles = profiles.filter(profile =>
+    profile &&
+    typeof profile.id === 'string' &&
+    typeof profile.name === 'string' &&
+    providers[profile.provider]
+  );
+
+  let activeProfileId =
+    localStorage.getItem('bro-active-ai-profile') || '';
+
+  function saveProfiles() {
+    localStorage.setItem(
+      'bro-ai-profiles',
+      JSON.stringify(profiles)
+    );
+  }
+
+  function getActiveProfile() {
+    return profiles.find(profile => profile.id === activeProfileId) || null;
+  }
+
+  function getProfileKey(profile) {
+    if (!profile || !providers[profile.provider]) return '';
+
+    return getEncryptedKey(profile.provider);
+  }
+
+  function setProfileStatus(message) {
+    const element = $('aiProfileStatus');
+    if (element) element.textContent = message;
+  }
+
+  function renderProfiles() {
+    const select = $('aiProfileSelect');
+    if (!select) return;
+
+    select.innerHTML = '';
+
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Select an AI profile';
+    select.appendChild(placeholder);
+
+    profiles.forEach(profile => {
+      const option = document.createElement('option');
+      option.value = profile.id;
+      option.textContent =
+        profile.name + ' (' + profile.provider.toUpperCase() + ')';
+      select.appendChild(option);
+    });
+
+    select.value = activeProfileId;
+  }
+
+  function fillProfileForm(profile) {
+    if (!profile) return;
+
+    $('aiProfileName').value = profile.name;
+    $('provider').value = profile.provider;
+    $('model').value = profile.model || providers[profile.provider].model;
+
+    if ($('customModel')) {
+      $('customModel').value = '';
+    }
+
+    try {
+      $('apiKey').value = getProfileKey(profile);
+    } catch (error) {
+      $('apiKey').value = '';
+      setProfileStatus('Could not read encrypted API key: ' + error.message);
+    }
+  }
+
+  function applyProfile(profile) {
+    if (!profile) return;
+
+    config.provider = profile.provider;
+    config.model = profile.model || providers[profile.provider].model;
+
+    $('provider').value = config.provider;
+    $('model').value = config.model;
+
+    localStorage.setItem('bro-config', JSON.stringify(config));
+  }
+
+  function selectProfile(profileId) {
+    const profile = profiles.find(item => item.id === profileId);
+
+    if (!profile) {
+      activeProfileId = '';
+      $('apiKey').value = '';
+      return;
+    }
+
+    activeProfileId = profile.id;
+    fillProfileForm(profile);
+    applyProfile(profile);
+
+    localStorage.setItem('bro-active-ai-profile', activeProfileId);
+    renderProfiles();
+
+    setProfileStatus('Selected profile: ' + profile.name);
+  }
+
+  function createProfileId() {
+    return 'bro-profile-' +
+      Date.now().toString(36) +
+      '-' +
+      Math.random().toString(36).slice(2, 8);
+  }
+
+  function getProfileFormData() {
+    const provider = $('provider').value;
+
+    if (!providers[provider]) {
+      throw new Error('Please select a valid AI provider.');
+    }
+
+    const name = $('aiProfileName')?.value.trim() || '';
+
+    if (!name) {
+      throw new Error('Please enter an AI profile name.');
+    }
+
+    const customModel = $('customModel')?.value.trim() || '';
+
+    const model =
+      customModel ||
+      $('model').value.trim() ||
+      providers[provider].model;
+
+    const key = $('apiKey').value.trim();
+
+    if (!key) {
+      throw new Error('Please enter the AI API key.');
+    }
+
+    return {
+      name,
+      provider,
+      model,
+      key
+    };
+  }
+
+  function saveProfileKey(data) {
+    saveEncryptedKey(data.provider, data.key);
+  }
+
+  function addProfile() {
+    try {
+      const data = getProfileFormData();
+
+      saveProfileKey(data);
+
+      const profile = {
+        id: createProfileId(),
+        name: data.name,
+        provider: data.provider,
+        model: data.model
+      };
+
+      profiles.push(profile);
+      saveProfiles();
+
+      activeProfileId = profile.id;
+      localStorage.setItem('bro-active-ai-profile', activeProfileId);
+
+      applyProfile(profile);
+      renderProfiles();
+      fillProfileForm(profile);
+
+      setProfileStatus('AI profile created and activated: ' + profile.name);
+
+    } catch (error) {
+      setProfileStatus(error.message);
+    }
+  }
+
+  function updateProfile() {
+    try {
+      const profile = getActiveProfile();
+
+      if (!profile) {
+        throw new Error('Select a profile before updating.');
+      }
+
+      const data = getProfileFormData();
+
+      saveProfileKey(data);
+
+      profile.name = data.name;
+      profile.provider = data.provider;
+      profile.model = data.model;
+
+      saveProfiles();
+      applyProfile(profile);
+      renderProfiles();
+      fillProfileForm(profile);
+
+      setProfileStatus('Profile updated: ' + profile.name);
+
+    } catch (error) {
+      setProfileStatus(error.message);
+    }
+  }
+
+  function deleteProfile() {
+    const profile = getActiveProfile();
+
+    if (!profile) {
+      setProfileStatus('Select a profile to delete.');
+      return;
+    }
+
+    profiles = profiles.filter(item => item.id !== profile.id);
+
+    saveProfiles();
+
+    activeProfileId = '';
+    localStorage.removeItem('bro-active-ai-profile');
+
+    $('aiProfileSelect').value = '';
+    $('aiProfileName').value = '';
+    $('apiKey').value = '';
+    $('model').value = '';
+    if ($('customModel')) $('customModel').value = '';
+
+    renderProfiles();
+
+    setProfileStatus(
+      'Profile deleted. Its provider API key remains in encrypted storage.'
+    );
+  }
+
+  function activateProfile() {
+    const profile = getActiveProfile();
+
+    if (!profile) {
+      setProfileStatus('Select a profile first.');
+      return;
+    }
+
+    try {
+      const key = getProfileKey(profile);
+
+      if (!key) {
+        throw new Error('No encrypted API key found for this provider.');
+      }
+
+      applyProfile(profile);
+
+      config.language = $('language').value || config.language;
+
+      localStorage.setItem('bro-config', JSON.stringify(config));
+      localStorage.setItem('bro-active-ai-profile', profile.id);
+
+      setProfileStatus('Active AI profile: ' + profile.name);
+      setStatus('AI profile activated.');
+
+    } catch (error) {
+      setProfileStatus(error.message);
+    }
+  }
+
+  function initializeProfiles() {
+    renderProfiles();
+
+    if (activeProfileId) {
+      const profile = getActiveProfile();
+
+      if (profile) {
+        fillProfileForm(profile);
+        applyProfile(profile);
+      } else {
+        activeProfileId = '';
+        localStorage.removeItem('bro-active-ai-profile');
+      }
+    }
+
+    if (!activeProfileId) {
+      const matching = profiles.find(profile =>
+        profile.provider === config.provider
+      );
+
+      if (matching) {
+        activeProfileId = matching.id;
+        fillProfileForm(matching);
+        renderProfiles();
+      }
+    }
+  }
+
+  // --------------------------------------------------
+  // INITIAL SETTINGS
+  // --------------------------------------------------
+
   $('provider').value = config.provider;
-  $('apiKey').value = localStorage.getItem('bro-api-key') || '';
   $('model').value = config.model || providers[config.provider].model;
   $('language').value = config.language;
+
+  $('apiKey').value = '';
 
   function setStatus(message) {
     $('status').textContent = message;
@@ -429,18 +809,18 @@
 
     appPickerList.style.display = 'none';
 
-addAppButton.addEventListener('click', (event) => {
-    event.preventDefault();
+    addAppButton.addEventListener('click', event => {
+      event.preventDefault();
 
-    if (
+      if (
         window.BroNative &&
         typeof window.BroNative.showAppPicker === 'function'
-    ) {
+      ) {
         window.BroNative.showAppPicker();
-    } else {
+      } else {
         setAppStatus('Native Android App Picker is not connected.');
-    }
-});
+      }
+    });
 
     renderSelectedApps();
   }
@@ -450,18 +830,6 @@ addAppButton.addEventListener('click', (event) => {
   // --------------------------------------------------
 
   async function ask(userText) {
-    const key = localStorage.getItem('bro-api-key');
-
-    if (!key) {
-      add(
-        'assistant',
-        'BRO API key missing hai. Settings kholo aur apni Groq API key add karo.'
-      );
-
-      openSettings();
-      return;
-    }
-
     if (state.busy) {
       setStatus('BRO is already thinking...');
       return;
@@ -476,6 +844,29 @@ addAppButton.addEventListener('click', (event) => {
 
     if (!provider) {
       add('assistant', 'Selected AI provider is not supported.');
+      return;
+    }
+
+    let key = '';
+
+    try {
+      key = getEncryptedKey(config.provider);
+    } catch (error) {
+      add(
+        'assistant',
+        'BRO encrypted API key storage error: ' + error.message
+      );
+      openSettings();
+      return;
+    }
+
+    if (!key) {
+      add(
+        'assistant',
+        'BRO API key missing hai. Settings mein AI API Settings kholo aur apni API key save karo.'
+      );
+
+      openSettings();
       return;
     }
 
@@ -718,7 +1109,7 @@ PERSONALITY:
   });
 
   // --------------------------------------------------
-  // SETTINGS
+  // SETTINGS PANEL
   // --------------------------------------------------
 
   $('settingsOpen').onclick = openSettings;
@@ -741,18 +1132,20 @@ PERSONALITY:
       language: $('language').value || 'en-US'
     };
 
-    const apiKey = $('apiKey').value.trim();
-
     localStorage.setItem('bro-config', JSON.stringify(config));
-    localStorage.setItem('bro-api-key', apiKey);
+
+    const active = getActiveProfile();
+
+    if (active) {
+      active.provider = config.provider;
+      active.model = config.model;
+      saveProfiles();
+      renderProfiles();
+    }
 
     $('settingsPanel').classList.add('hidden');
 
-    setStatus(
-      apiKey
-        ? 'BRO settings saved on this device.'
-        : 'Settings saved. Add an API key to use AI.'
-    );
+    setStatus('BRO settings saved. API keys are managed separately.');
   };
 
   $('provider').onchange = () => {
@@ -762,6 +1155,83 @@ PERSONALITY:
       $('model').value = providers[selected].model;
     }
   };
+
+  // --------------------------------------------------
+  // AI PROFILE BUTTONS
+  // --------------------------------------------------
+
+  if ($('aiProfileSelect')) {
+    $('aiProfileSelect').addEventListener('change', event => {
+      selectProfile(event.target.value);
+    });
+  }
+
+  if ($('addAIProfile')) {
+    $('addAIProfile').addEventListener('click', addProfile);
+  }
+
+  if ($('updateAIProfile')) {
+    $('updateAIProfile').addEventListener('click', updateProfile);
+  }
+
+  if ($('deleteAIProfile')) {
+    $('deleteAIProfile').addEventListener('click', deleteProfile);
+  }
+
+  if ($('activateAIProfile')) {
+    $('activateAIProfile').addEventListener('click', activateProfile);
+  }
+
+  // --------------------------------------------------
+  // DEEPGRAM API SETTINGS
+  // --------------------------------------------------
+
+  function initializeDeepgramSettings() {
+    if (!$('deepgramApiKey')) return;
+
+    try {
+      $('deepgramApiKey').value = getEncryptedKey('deepgram');
+
+      if ($('deepgramSettingsStatus')) {
+        $('deepgramSettingsStatus').textContent =
+          $('deepgramApiKey').value
+            ? 'A Deepgram API key is saved on this device.'
+            : 'Deepgram key has not been configured.';
+      }
+    } catch (error) {
+      if ($('deepgramSettingsStatus')) {
+        $('deepgramSettingsStatus').textContent =
+          'Android encrypted storage unavailable: ' + error.message;
+      }
+    }
+
+    if ($('saveDeepgramSettings')) {
+      $('saveDeepgramSettings').addEventListener('click', () => {
+        const key = $('deepgramApiKey').value.trim();
+
+        if (!key) {
+          $('deepgramSettingsStatus').textContent =
+            'Please enter your Deepgram API key.';
+          return;
+        }
+
+        try {
+          saveEncryptedKey('deepgram', key);
+
+          $('deepgramApiKey').value = '';
+
+          $('deepgramSettingsStatus').textContent =
+            'Deepgram API key saved securely on this device.';
+
+          setStatus('Deepgram settings saved.');
+
+        } catch (error) {
+          $('deepgramSettingsStatus').textContent =
+            'Could not save Deepgram key: ' + error.message;
+        }
+      });
+    }
+  }
 
   // --------------------------------------------------
   // CHAT MEMORY CONTROLS
@@ -808,10 +1278,12 @@ PERSONALITY:
 
   render();
 
+  initializeProfiles();
+  initializeDeepgramSettings();
   initializeAppManager();
 
   setStatus('BRO is ready.');
 
-  console.log('BRO Brain Engine V1 + App Manager initialized.');
+  console.log('BRO Brain Engine + AI Profiles + Deepgram Settings + App Manager initialized.');
 
 })();
