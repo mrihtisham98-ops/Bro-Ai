@@ -207,26 +207,34 @@ public class MainActivity extends Activity {
                     public void onStart(String utteranceId) {}
 
                     @Override
-                    public void onDone(String utteranceId) {
+public void onDone(String utteranceId) {
 
-                        runOnUiThread(() -> {
+    if (!"BRO_UTTERANCE".equals(utteranceId)) {
+        return;
+    }
 
-                            if (isWakeListeningEnabled()) {
-                                resumeWakeService();
-                            }
-                        });
-                    }
+    runOnUiThread(() -> {
+
+        if (wakeCommandActive && isWakeListeningEnabled()) {
+            resumeWakeService();
+        }
+    });
+}
 
                     @Override
-                    public void onError(String utteranceId) {
+public void onError(String utteranceId) {
 
-                        runOnUiThread(() -> {
+    if (!"BRO_UTTERANCE".equals(utteranceId)) {
+        return;
+    }
 
-                            if (isWakeListeningEnabled()) {
-                                resumeWakeService();
-                            }
-                        });
-                    }
+    runOnUiThread(() -> {
+
+        if (wakeCommandActive && isWakeListeningEnabled()) {
+            resumeWakeService();
+        }
+    });
+}
                 });
             }
         });
@@ -276,13 +284,17 @@ public class MainActivity extends Activity {
 
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
 
-            callback(
-                    "broSpeechError",
-                    "Speech recognition is not available on this device"
-            );
+    callback(
+            "broSpeechError",
+            "Speech recognition is not available on this device"
+    );
 
-            return;
-        }
+    if (wakeCommandActive && isWakeListeningEnabled()) {
+        resumeWakeService();
+    }
+
+    return;
+}
 
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -1823,25 +1835,32 @@ if (
 
         if (requestCode == MIC_REQUEST) {
 
-            if (
-                    results.length > 0 &&
-                    results[0] == PackageManager.PERMISSION_GRANTED
-            ) {
+    if (
+            results.length > 0 &&
+            results[0] == PackageManager.PERMISSION_GRANTED
+    ) {
 
-                startRecognition(
-                        Locale.getDefault().toLanguageTag()
-                );
+        startRecognition(
+                Locale.getDefault().toLanguageTag()
+        );
 
-            } else {
+    } else {
 
-                callback(
-                        "broSpeechError",
-                        "Microphone permission denied"
-                );
-            }
+        wakeCommandActive = false;
 
-            return;
-        }
+        callback(
+                "broSpeechError",
+                "Microphone permission denied. Please allow microphone access."
+        );
+
+        callback(
+                "broWakeStatus",
+                "Microphone permission is required"
+        );
+    }
+
+    return;
+}
 
         if (requestCode == WAKE_PERMISSION_REQUEST) {
 
