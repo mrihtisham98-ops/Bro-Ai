@@ -1,1 +1,8 @@
-<string name="bro_accessibility_description">Allows BRO to interact with apps you select, with your permission.</string>
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="app_name">BRO</string>
+
+    <string name="bro_accessibility_description">Allows BRO to interact with apps you select, with your permission.</string>
+
+</resources>
