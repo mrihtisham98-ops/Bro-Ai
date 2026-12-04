@@ -326,30 +326,52 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onError(int error) {
+public void onError(int error) {
 
-                callback(
-                        "broSpeechError",
-                        "Speech error: " + error
-                );
-            }
+    callback(
+            "broSpeechError",
+            "Speech error: " + error
+    );
+
+    if (wakeCommandActive && isWakeListeningEnabled()) {
+
+        callback(
+                "broWakeStatus",
+                "Speech failed. Restarting BRO listening..."
+        );
+
+        resumeWakeService();
+    }
+}
 
             @Override
-            public void onResults(Bundle results) {
+public void onResults(Bundle results) {
 
-                ArrayList<String> matches =
-                        results.getStringArrayList(
-                                SpeechRecognizer.RESULTS_RECOGNITION
-                        );
+    ArrayList<String> matches =
+            results.getStringArrayList(
+                    SpeechRecognizer.RESULTS_RECOGNITION
+            );
 
-                if (matches != null && !matches.isEmpty()) {
+    if (matches != null && !matches.isEmpty()) {
 
-                    callback(
-                            "broSpeechResult",
-                            matches.get(0)
-                    );
-                }
-            }
+        callback(
+                "broSpeechResult",
+                matches.get(0)
+        );
+
+    } else {
+
+        callback(
+                "broSpeechError",
+                "I could not understand your command. Please try again."
+        );
+
+        if (wakeCommandActive && isWakeListeningEnabled()) {
+
+            resumeWakeService();
+        }
+    }
+}
 
             @Override
             public void onPartialResults(Bundle results) {}
@@ -379,7 +401,23 @@ public class MainActivity extends Activity {
                 false
         );
 
-        recognizer.startListening(intent);
+        try {
+
+    recognizer.startListening(intent);
+
+} catch (Exception error) {
+
+    callback(
+            "broSpeechError",
+            "Could not start speech recognition: "
+                    + error.getMessage()
+    );
+
+    if (wakeCommandActive && isWakeListeningEnabled()) {
+
+        resumeWakeService();
+    }
+}
     }
 
     // --------------------------------------------------
