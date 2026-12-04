@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
 
     private boolean ttsReady = false;
     private boolean wakeReceiverRegistered = false;
+    private boolean wakeCommandActive = false;
 
     private static final int MIC_REQUEST = 71;
     private static final int WAKE_PERMISSION_REQUEST = 72;
@@ -116,16 +117,18 @@ public class MainActivity extends Activity {
                     transcript = "BRO detected";
                 }
 
+                wakeCommandActive = true;
+
                 callback("broWakeDetected", transcript);
 
                 callback(
-                        "broWakeStatus",
-                        "BRO detected. Listening..."
-                );
+               "broWakeStatus",
+               "BRO detected. Listening..."
+               );
 
-                startRecognition(
-                        Locale.getDefault().toLanguageTag()
-                );
+               startRecognition(
+               Locale.getDefault().toLanguageTag()
+               );
 
             } else if (ACTION_STATUS.equals(action)) {
 
@@ -731,46 +734,57 @@ public class MainActivity extends Activity {
     // RESUME WAKE SERVICE
     // --------------------------------------------------
 
-    private void resumeWakeService() {
+private void resumeWakeService() {
 
-        if (!isWakeListeningEnabled()) return;
+    if (!wakeCommandActive) return;
 
-        Intent intent = new Intent(
-                this,
-                WakeWordService.class
+    if (!isWakeListeningEnabled()) {
+        wakeCommandActive = false;
+        return;
+    }
+
+    Intent intent = new Intent(
+            this,
+            WakeWordService.class
+    );
+
+    intent.setAction(ACTION_RESUME);
+
+    try {
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+
+            startForegroundService(intent);
+
+        } else {
+
+            startService(intent);
+        }
+
+        wakeCommandActive = false;
+
+        callback(
+                "broWakeStatus",
+                "BRO listening again..."
         );
 
-        intent.setAction(ACTION_RESUME);
+    } catch (Exception error) {
 
-        try {
-
-            // ACTION_RESUME also enters foreground mode.
-            // Use startForegroundService on Android 8+.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-
-                startForegroundService(intent);
-
-            } else {
-
-                startService(intent);
-            }
-
-        } catch (Exception error) {
-
-            callback(
-                    "broWakeStatus",
-                    "Could not resume listening: "
-                            + error.getMessage()
-            );
-        }
+        callback(
+                "broWakeStatus",
+                "Could not resume listening: "
+                        + error.getMessage()
+        );
     }
+}
 
     // --------------------------------------------------
     // STOP WAKE SERVICE
     // --------------------------------------------------
 
     private void stopWakeService() {
-
+      
+        wakeCommandActive = false;
         setWakeListeningEnabled(false);
 
         Intent intent = new Intent(
@@ -1446,13 +1460,17 @@ public class MainActivity extends Activity {
 
                 if (!ttsReady) {
 
-                    callback(
-                            "broSpeechError",
-                            "Text-to-speech is not ready"
-                    );
+             callback(
+            "broSpeechError",
+            "Text-to-speech is not ready"
+          );
 
-                    return;
-                }
+           if (wakeCommandActive && isWakeListeningEnabled()) {
+            resumeWakeService();
+           }
+
+            return;
+            }
 
                 if (language != null && !language.isEmpty()) {
 
@@ -1461,12 +1479,27 @@ public class MainActivity extends Activity {
                     );
                 }
 
-                tts.speak(
-                        text,
-                        TextToSpeech.QUEUE_FLUSH,
-                        null,
-                        "BRO_UTTERANCE"
-                );
+                
+                     int speechResult = tts.speak(
+        text,
+        TextToSpeech.QUEUE_FLUSH,
+        null,
+        "BRO_UTTERANCE"
+);
+
+if (
+        speechResult == TextToSpeech.ERROR &&
+        wakeCommandActive &&
+        isWakeListeningEnabled()
+) {
+
+    callback(
+            "broSpeechError",
+            "BRO speech could not start"
+    );
+
+    resumeWakeService();
+}
             });
         }
 
