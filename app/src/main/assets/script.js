@@ -59,9 +59,10 @@
     config.model = providers.groq.model;
   }
 
-  // Migrate the previous default Groq model.
-  if (config.provider === 'groq' &&
-      config.model === 'llama-3.3-70b-versatile') {
+  if (
+    config.provider === 'groq' &&
+    config.model === 'llama-3.3-70b-versatile'
+  ) {
     config.model = providers.groq.model;
   }
 
@@ -74,7 +75,6 @@
       ).slice(-30)
     : [];
 
-  // Check that the expected interface exists.
   const requiredElements = [
     'provider', 'apiKey', 'model', 'language',
     'messages', 'status', 'micButton',
@@ -174,7 +174,6 @@
   function handleCommand(text) {
     const command = text.toLowerCase().trim();
 
-    // Battery information
     if (
       /\b(battery|charge|charging)\b/.test(command) ||
       /بیٹری|چارج/.test(command) ||
@@ -190,7 +189,6 @@
       return true;
     }
 
-    // Open YouTube
     if (
       /\b(open|launch|start)\s+(youtube|you tube)\b/.test(command) ||
       /\b(youtube|you tube)\s+(open|kholo|chalao)\b/.test(command) ||
@@ -206,7 +204,6 @@
       return true;
     }
 
-    // Open Android settings
     if (
       /\b(open|launch)\s+(phone\s+)?settings\b/.test(command) ||
       /\b(settings|setting)\s+(kholo|open)\b/.test(command) ||
@@ -223,7 +220,6 @@
       return true;
     }
 
-    // Vibrate phone
     if (
       /\b(vibrate|vibration)\b/.test(command) ||
       /موبائل کمپن|وائبریٹ/.test(command)
@@ -242,6 +238,215 @@
     }
 
     return false;
+  }
+
+  // --------------------------------------------------
+  // BRO INSTALLED APP MANAGER
+  // --------------------------------------------------
+
+  const addAppButton = $('addAppButton');
+  const selectedAppsList = $('selectedAppsList');
+  const appManagerStatus = $('appManagerStatus');
+
+  let appPickerList = null;
+
+  function setAppStatus(message) {
+    if (appManagerStatus) {
+      appManagerStatus.textContent = message;
+    }
+  }
+
+  function getNativeAppList(methodName) {
+    try {
+      if (
+        !window.BroNative ||
+        typeof window.BroNative[methodName] !== 'function'
+      ) {
+        throw new Error('Android app manager is not available.');
+      }
+
+      const result = window.BroNative[methodName]();
+
+      const apps = typeof result === 'string'
+        ? JSON.parse(result || '[]')
+        : result;
+
+      return Array.isArray(apps) ? apps : [];
+
+    } catch (error) {
+      console.error('BRO App Manager:', error);
+      setAppStatus(error.message);
+      return [];
+    }
+  }
+
+  function getPackageName(app) {
+    return app.packageName || app.package || '';
+  }
+
+  function getAppName(app) {
+    return app.name || app.label || 'Unknown app';
+  }
+
+  function createAppRow(app, selected, container) {
+    const packageName = getPackageName(app);
+
+    if (!packageName) return;
+
+    const row = document.createElement('div');
+
+    row.style.cssText =
+      'display:flex;align-items:center;justify-content:space-between;' +
+      'gap:10px;padding:12px;margin:8px 0;' +
+      'border:1px solid rgba(0,220,255,.2);' +
+      'border-radius:10px;background:rgba(0,220,255,.04);';
+
+    const info = document.createElement('div');
+    info.style.cssText = 'min-width:0;overflow:hidden;';
+
+    const name = document.createElement('strong');
+    name.textContent = getAppName(app);
+    name.style.cssText = 'display:block;overflow-wrap:anywhere;';
+
+    const packageText = document.createElement('small');
+    packageText.textContent = packageName;
+    packageText.style.cssText =
+      'display:block;opacity:.6;font-size:10px;margin-top:4px;';
+
+    info.append(name, packageText);
+
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.textContent = selected ? 'REMOVE' : 'ADD';
+
+    action.style.cssText =
+      'padding:9px 13px;border-radius:7px;' +
+      'border:1px solid #00d9ff;background:transparent;' +
+      'color:#00d9ff;font-weight:bold;flex-shrink:0;';
+
+    action.addEventListener('click', () => {
+      try {
+        if (!window.BroNative) {
+          throw new Error('Android bridge is unavailable.');
+        }
+
+        const method = selected ? 'removeApp' : 'addApp';
+
+        if (typeof window.BroNative[method] !== 'function') {
+          throw new Error('Missing Android method: ' + method);
+        }
+
+        const result = window.BroNative[method](packageName);
+
+        if (result === false) {
+          setAppStatus('Could not update ' + getAppName(app) + '.');
+          return;
+        }
+
+        setAppStatus(
+          selected
+            ? getAppName(app) + ' removed from BRO.'
+            : getAppName(app) + ' added to BRO.'
+        );
+
+        renderSelectedApps();
+        renderAppPicker();
+
+      } catch (error) {
+        console.error('BRO app selection error:', error);
+        setAppStatus(error.message || 'App selection failed.');
+      }
+    });
+
+    row.append(info, action);
+    container.appendChild(row);
+  }
+
+  function renderSelectedApps() {
+    if (!selectedAppsList) return;
+
+    selectedAppsList.innerHTML = '';
+
+    const apps = getNativeAppList('getSelectedApps');
+
+    if (!apps.length) {
+      selectedAppsList.textContent = 'No apps added yet.';
+      return;
+    }
+
+    apps.forEach(app => {
+      createAppRow(app, true, selectedAppsList);
+    });
+  }
+
+  function renderAppPicker() {
+    if (!appPickerList) return;
+
+    appPickerList.innerHTML = '';
+
+    const apps = getNativeAppList('getInstalledApps');
+
+    if (!apps.length) {
+      appPickerList.textContent =
+        'No installed apps found, or Android access is unavailable.';
+      return;
+    }
+
+    const selectedApps = getNativeAppList('getSelectedApps');
+
+    const selectedPackages = new Set(
+      selectedApps.map(getPackageName).filter(Boolean)
+    );
+
+    apps.sort((a, b) =>
+      getAppName(a).localeCompare(getAppName(b))
+    );
+
+    apps.forEach(app => {
+      const selected = selectedPackages.has(getPackageName(app));
+      createAppRow(app, selected, appPickerList);
+    });
+  }
+
+  function initializeAppManager() {
+    if (!addAppButton || !selectedAppsList || !appManagerStatus) {
+      console.warn(
+        'BRO App Manager: Add App HTML elements are missing.'
+      );
+      return;
+    }
+
+    appPickerList = document.createElement('div');
+    appPickerList.id = 'appPickerList';
+
+    appPickerList.style.cssText =
+      'max-height:300px;overflow-y:auto;margin-top:12px;';
+
+    selectedAppsList.parentNode.insertBefore(
+      appPickerList,
+      appManagerStatus
+    );
+
+    appPickerList.style.display = 'none';
+
+    addAppButton.addEventListener('click', () => {
+      if (appPickerList.style.display === 'none') {
+        appPickerList.style.display = 'block';
+        addAppButton.textContent = 'CLOSE APP LIST';
+
+        setAppStatus(
+          'Choose an installed app to add or remove it.'
+        );
+
+        renderAppPicker();
+
+      } else {
+        appPickerList.style.display = 'none';
+        addAppButton.textContent = '+ ADD APP';
+      }
+    });
+
+    renderSelectedApps();
   }
 
   // --------------------------------------------------
@@ -266,7 +471,6 @@
       return;
     }
 
-    // Execute known phone commands directly.
     if (handleCommand(userText)) {
       setStatus('Command processed');
       return;
@@ -608,8 +812,10 @@ PERSONALITY:
 
   render();
 
+  initializeAppManager();
+
   setStatus('BRO is ready.');
 
-  console.log('BRO Brain Engine V1 initialized.');
+  console.log('BRO Brain Engine V1 + App Manager initialized.');
 
 })();
