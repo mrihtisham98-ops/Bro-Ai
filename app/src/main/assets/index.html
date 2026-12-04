@@ -133,11 +133,31 @@
         </select>
       </label>
 
-      <div class="privacy-note">
-        Your API key stays on this device in app storage. The selected AI provider receives your requests.
-      </div>
+      <div class="app-manager">
+  <div class="section-label">ANDROID APP CONTROL</div>
 
-      <button id="saveSettings" class="save-btn">SAVE CONFIGURATION</button>
+  <p class="app-manager-description">
+    Select the phone apps that BRO is allowed to interact with.
+  </p>
+
+  <button type="button" id="addAppButton" class="save-btn">
+    + ADD APP
+  </button>
+
+  <div id="selectedAppsList" class="selected-apps-list">
+    No apps added yet.
+  </div>
+
+  <div id="appManagerStatus" class="privacy-note">
+    Select an app to add it to BRO.
+  </div>
+</div>
+
+<div class="privacy-note">
+  Your API key stays on this device in app storage. The selected AI provider receives your requests.
+</div>
+
+<button id="saveSettings" class="save-btn">SAVE CONFIGURATION</button>
     </section>
   </div>
 
