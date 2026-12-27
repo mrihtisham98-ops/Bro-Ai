@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Web App Studio - Precision IDE</title>
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<!-- JSZip 3.10.1 is embedded locally so ZIP creation works in Chrome and Android WebView without a CDN. License: MIT OR GPL-3.0-or-later. -->
+
+
+    <link rel="stylesheet" href="style.css?v=133">
+<style id="was-auth-critical">
+#was-auth{position:fixed!important;inset:0!important;z-index:2147483647!important;display:grid!important;place-items:center!important;overflow:auto!important;background:#111827!important;padding:16px!important;color:#fff!important;font:15px "Segoe UI",Roboto,Arial,sans-serif!important;isolation:isolate}
+#was-auth[hidden],#was-auth [hidden]{display:none!important}
+#was-auth *{box-sizing:border-box}
+#was-auth .panel{width:100%;max-width:400px;margin:auto;padding:30px 28px;border:0;border-radius:20px;background:linear-gradient(135deg,#ff0080,#7a00ff,#00cfff);box-shadow:0 15px 35px rgba(0,0,0,.4);color:white;position:relative}
+#was-auth .was-logo{width:70px;height:70px;border-radius:50%;background:white;color:#7a00ff;display:grid;place-items:center;margin:0 auto 12px;font-size:27px;font-weight:800}
+#was-auth .was-brand{text-align:center;font-size:26px;font-weight:800;letter-spacing:.5px}
+#was-auth h1{text-align:center;font-size:20px;margin:14px 0 0;color:white;font-weight:700}
+#was-auth p{text-align:center;color:#ffe6f5;font-size:13px;margin:6px 0 20px}
+#was-auth .tabs{display:flex;background:rgba(255,255,255,.25);border-radius:12px;padding:4px;margin-bottom:20px;gap:0}
+#was-auth button{font:inherit;cursor:pointer;border:0;color:white}
+#was-auth .tabs button{flex:1;background:none;padding:11px;border-radius:9px;font-weight:700}
+#was-auth .tabs button.active{background:white;color:#7a00ff}
+#was-auth label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px;color:white}
+#was-auth input{display:block;width:100%;border:0;outline:none;background:white;color:#111827;padding:13px 14px;border-radius:12px;font:15px "Segoe UI",Roboto,Arial,sans-serif;min-width:0}
+#was-auth input:focus{outline:2px solid #e9c9ff;outline-offset:2px}
+#was-auth .show{display:block;background:transparent;color:white;padding:6px 0;font-size:12px;text-align:right;margin-left:auto}
+#was-auth .submit{width:100%;background:white;color:#7a00ff;padding:14px;border-radius:12px;font-size:16px;font-weight:800;margin-top:16px}
+#was-auth .submit:disabled{opacity:.65;cursor:wait}
+#was-auth .msg{font-size:13px;text-align:center;font-weight:600;overflow-wrap:anywhere;color:white}
+#was-auth .msg:not(:empty){background:white;color:#b91c1c;padding:10px;border-radius:10px;margin-top:12px}
+#was-auth .was-foot{text-align:center;font-size:11px;margin-top:18px;opacity:.85}
+@media(max-width:380px){#was-auth .panel{padding:22px 18px}}
+/* V133: critical profile styles work even if external CSS is unavailable. */
+.was-profile-entry{display:flex!important;align-items:center!important;gap:10px!important;width:100%!important;box-sizing:border-box!important;padding:10px 12px!important;border:0!important;border-radius:10px!important;background:#27272a!important;color:#f4f4f5!important;text-align:left!important;cursor:pointer!important;font:600 14px system-ui,sans-serif!important}
+.was-avatar{display:grid!important;place-items:center!important;flex:0 0 36px!important;width:36px!important;height:36px!important;border-radius:50%!important;background:#087f65!important;color:white!important;overflow:hidden!important}
+#was-profile-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#was-profile-dialog{position:fixed!important;inset:0!important;margin:auto!important;width:min(90vw,360px)!important;max-width:90vw!important;max-height:85vh!important;box-sizing:border-box!important;padding:0!important;border:1px solid #45454e!important;border-radius:18px!important;background:#232328!important;color:#f4f4f5!important;overflow:auto!important;font:14px system-ui,sans-serif!important;text-align:left!important}
+#was-profile-dialog:not([open]){display:none!important}#was-profile-dialog[open]{display:block!important}
+#was-profile-dialog::backdrop{background:rgba(0,0,0,.65)}
+#was-profile-dialog .was-profile-card{display:block!important;box-sizing:border-box!important;width:100%!important;padding:20px!important;background:#232328!important;color:#f4f4f5!important;border-radius:18px!important;overflow-wrap:anywhere!important}
+#was-profile-dialog h2{font:700 21px system-ui,sans-serif!important;margin:0 0 16px!important;color:#fff!important}
+#was-profile-dialog p{font:14px system-ui,sans-serif!important;margin:8px 0!important;color:#ddd!important;overflow-wrap:anywhere!important}
+#was-profile-dialog button{font:600 14px system-ui,sans-serif!important;padding:10px 16px!important;border:0!important;border-radius:9px!important;color:white!important;background:#41414b!important;margin:8px 8px 0 0!important;cursor:pointer!important}
+#was-profile-dialog #was-profile-logout{background:#a33131!important}
+</style>
+<style id="was-profile-fullscreen">
+#was-profile-dialog{position:fixed!important;inset:0!important;margin:0!important;width:100vw!important;max-width:none!important;height:100dvh!important;max-height:none!important;box-sizing:border-box!important;border:0!important;border-radius:0!important;background:#18181b!important;overflow:auto!important;}
+#was-profile-dialog .was-profile-card{min-height:100%;padding:24px!important;border-radius:0!important;background:#18181b!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:12px!important;}
+#was-profile-dialog .was-p-head{padding:16px 0!important;}
+#was-profile-dialog .was-p-usage{padding:16px!important;background:#27272a!important;border-radius:16px!important;}
+#was-profile-dialog button{min-height:44px;}
+#was-profile-dialog #was-profile-close{background:#41414b!important;}
+</style>
+</head>
+<body class="bg-[#121214] text-[#e4e4e7] h-screen w-screen overflow-hidden flex flex-col font-sans select-none">
+
+<div id="was-auth" role="dialog" aria-modal="true" aria-label="Web App Studio login">
+<div class="panel">
+<div class="was-logo" aria-hidden="true">&lt;/&gt;</div>
+<div class="was-brand">Web App Studio</div>
+<h1 id="was-title">Welcome Back</h1>
+<p id="was-subtitle">Login karo apne account me</p>
+<div class="tabs"><button type="button" id="was-login-tab" class="active">Login</button><button type="button" id="was-signup-tab">Sign Up</button></div>
+<form id="was-auth-form">
+<div id="was-name-wrap" hidden><label for="was-name">Full Name</label><input id="was-name" autocomplete="name" maxlength="80" placeholder="Apna naam likho"></div>
+<label for="was-email">Email</label><input id="was-email" type="email" autocomplete="email" required placeholder="example@gmail.com">
+<label for="was-password">Password</label><input id="was-password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required placeholder="Password">
+<button class="show" type="button" id="was-show">Show password</button>
+<button class="submit" type="submit" id="was-submit">Login</button>
+<div class="msg" id="was-auth-msg" role="status" aria-live="polite"></div>
+</form><div class="was-foot">Web App Studio</div></div></div>
+
+<dialog id="was-profile-dialog" aria-label="User profile">
+<div class="was-profile-card">
+<div class="was-p-head"><span id="was-profile-initial" class="was-p-initial"></span><h2 id="was-profile-fullname"></h2><p id="was-profile-email"></p></div>
+<div class="was-p-usage"><strong>Monthly build usage</strong><p id="was-plan-status" role="status">Loading…</p><progress id="was-plan-progress" max="100" value="0" hidden></progress><p id="was-plan-reset"></p><button type="button" id="was-plan-refresh">Refresh usage</button></div>
+<button type="button" id="was-profile-history">Build History</button>
+<button type="button" id="was-profile-logout">Logout</button><button type="button" id="was-profile-close">Close</button></div></dialog>
+<input type="file" id="folderPicker" webkitdirectory directory multiple class="hidden" onchange="handleFolderSelect(event)">
+
+<header class="bg-[#18181b] text-zinc-200 px-2 sm:px-4 py-2.5 flex items-center justify-between border-b border-zinc-800 shadow-xl z-20 gap-1">
+<div class="flex items-center gap-1.5 sm:gap-3 min-w-0">
+<button onclick="toggleExplorerDrawer()" class="p-1.5 sm:p-2 bg-zinc-800 hover:bg-zinc-700 rounded-lg text-zinc-300 hover:text-white transition-all cursor-pointer shadow-sm shrink-0" title="Toggle Explorer">
+<i class="fa-solid fa-folder-tree text-sm sm:text-base pointer-events-none"></i>
+</button>
+<div class="flex items-center gap-2 min-w-0">
+<div id="displayAppIconWrapper" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-500/30 text-white font-bold shrink-0 overflow-hidden cursor-pointer" onclick="openAppConfigModal()" title="App Icon & Name Settings">
+<i id="displayAppIconFallback" class="fa-solid fa-code text-xs sm:text-sm"></i>
+<img id="displayAppIconImg" class="w-full h-full object-cover hidden" alt="App Icon" />
+</div>
+<div class="truncate cursor-pointer" onclick="openAppConfigModal()">
+<h1 id="displayAppName" class="font-bold text-xs sm:text-sm tracking-wide text-white truncate">Web App Studio</h1>
+<p class="text-[9px] sm:text-[10px] text-zinc-400 truncate">Native HTML/CSS/JS</p>
+</div>
+</div>
+<div class="flex items-center gap-1 sm:gap-2 ml-1 sm:ml-4 border-l border-zinc-800 pl-2 sm:pl-4 shrink-0">
+<button onclick="manualSaveFile()" class="px-2 sm:px-3 py-1.5 bg-zinc-800 hover:bg-emerald-600/20 hover:border-emerald-500/50 border border-zinc-700 rounded-lg text-zinc-200 hover:text-emerald-400 flex items-center gap-1.5 transition-all cursor-pointer text-[11px] sm:text-xs font-medium shrink-0" title="Save File to Workspace Folder">
+<i class="fa-solid fa-floppy-disk pointer-events-none"></i> <span class="hidden xs:inline">Save</span>
+</button>
+<button onclick="triggerFolderSelect()" class="px-2 sm:px-3 py-1.5 bg-zinc-800 hover:bg-amber-600/20 hover:border-amber-500/50 border border-zinc-700 rounded-lg text-zinc-200 hover:text-amber-400 flex items-center gap-1.5 transition-all cursor-pointer text-[11px] sm:text-xs font-medium shrink-0" title="Open Local Storage Folder">
+<i class="fa-solid fa-folder-open pointer-events-none"></i> <span class="hidden md:inline">Open Folder</span>
+</button>
+<button onclick="openSearchModal()" class="px-2 sm:px-3 py-1.5 bg-zinc-800 hover:bg-blue-600/20 hover:border-blue-500/50 border border-zinc-700 rounded-lg text-zinc-200 hover:text-blue-400 flex items-center gap-1.5 transition-all cursor-pointer text-[11px] sm:text-xs font-medium shrink-0" title="Search Code (VS Code style)">
+<i class="fa-solid fa-magnifying-glass pointer-events-none"></i> <span class="hidden sm:inline">Search</span>
+</button>
+<button onclick="toggleAIChatDrawer()" class="px-2 sm:px-3 py-1.5 bg-zinc-800 hover:bg-purple-600/20 hover:border-purple-500/50 border border-zinc-700 rounded-lg text-zinc-200 hover:text-purple-400 flex items-center gap-1.5 transition-all cursor-pointer text-[11px] sm:text-xs font-medium shrink-0" title="AI Assistant">
+<i class="fa-solid fa-robot pointer-events-none"></i> <span class="hidden sm:inline">AI</span>
+</button>
+</div>
+</div>
+<div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+<span class="hidden lg:flex items-center gap-1.5 text-[11px] text-emerald-400 font-mono bg-emerald-950/40 px-3 py-1 rounded-full border border-emerald-800/40">
+<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Engine Ready
+</span>
+<div class="relative shrink-0">
+<button onclick="toggleMainDrawerMenu(event)" class="p-1.5 sm:p-2 bg-zinc-800 hover:bg-zinc-700 rounded-lg text-zinc-200 transition-all cursor-pointer relative z-30 shadow-sm" title="Menu">
+<i class="fa-solid fa-bars text-sm sm:text-base pointer-events-none"></i>
+</button>
+<div id="mainDropdownMenu" class="hidden absolute right-0 mt-2 w-60 bg-[#1f1f23] border border-zinc-700/80 rounded-xl shadow-2xl z-50 py-1.5 text-xs">
+<button type="button" id="was-profile-open" class="was-profile-entry">
+<span class="was-avatar" id="was-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2z"/></svg></span><span id="was-profile-name">User</span><span class="was-profile-arrow">›</span>
+</button>
+<div class="px-3 py-1 text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">Project & Storage</div>
+<button onclick="openAppConfigModal()" class="w-full text-left px-4 py-2.5 hover:bg-zinc-800 text-blue-400 flex items-center gap-3 font-medium cursor-pointer transition-colors">
+<i class="fa-solid fa-sliders w-4 text-blue-400 pointer-events-none"></i> App Icon & Metadata
+</button>
+<button onclick="triggerFolderSelect()" class="w-full text-left px-4 py-2.5 hover:bg-zinc-800 text-amber-400 flex items-center gap-3 font-medium cursor-pointer transition-colors">
+<i class="fa-solid fa-folder-open w-4 text-amber-400 pointer-events-none"></i> Open Storage Folder
+</button>
+<div class="px-3 py-1 text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">Execution Actions</div>
+<button onclick="openAppPreview()" class="w-full text-left px-4 py-2.5 hover:bg-zinc-800 text-emerald-400 flex items-center gap-3 font-medium cursor-pointer transition-colors">
+<i class="fa-solid fa-play w-4 text-emerald-400 pointer-events-none"></i> Live Render Preview
+</button>
+<button onclick="requestCloudAPKBuild()" class="w-full text-left px-4 py-2.5 hover:bg-zinc-800 text-purple-400 flex items-center gap-3 font-medium cursor-pointer transition-colors">
+<i class="fa-solid fa-android w-4 text-emerald-400 pointer-events-none"></i> Generate APK (Cloud Build)
+</button>
+<button onclick="openAABKeyManager()" class="w-full text-left px-4 py-2.5 hover:bg-zinc-800 text-amber-300 flex items-center gap-3 font-medium cursor-pointer transition-colors">
+<i class="fa-solid fa-key w-4 text-amber-400 pointer-events-none"></i> Generate / Import AAB Signing Key
+</button>
+<button onclick="requestCloudAPKBuild('aab')" class="w-full text-left px-4 py-2.5 hover:bg-zinc-800 text-purple-300 flex items-center gap-3 font-medium cursor-pointer transition-colors">
+<i class="fa-solid fa-box w-4 text-violet-400 pointer-events-none"></i> Generate AAB (Play Store)
+</button>
+<input id="aabKeystorePicker" type="file" accept=".jks,.keystore,.p12,.pfx" class="hidden">
+<button onclick="openDownloadsCenter()" class="w-full text-left px-4 py-2.5 hover:bg-zinc-800 text-emerald-300 flex items-center gap-3 font-medium cursor-pointer transition-colors">
+<i class="fa-solid fa-download w-4 text-emerald-400 pointer-events-none"></i> APK Downloads & History <span id="downloadsMenuCount" class="ml-auto text-[9px] px-1.5 py-0.5 rounded bg-emerald-900/50 text-emerald-300">0</span>
+</button>
+<button onclick="openTerminalDrawer()" class="w-full text-left px-4 py-2.5 hover:bg-zinc-800 text-zinc-200 flex items-center gap-3 font-medium cursor-pointer transition-colors">
+<i class="fa-solid fa-terminal w-4 text-amber-400 pointer-events-none"></i> Terminal Output
+</button>
+<button onclick="downloadEditorCode()" class="w-full text-left px-4 py-2.5 hover:bg-zinc-800 text-cyan-400 flex items-center gap-3 font-medium cursor-pointer transition-colors">
+<i class="fa-solid fa-download w-4 text-cyan-400 pointer-events-none"></i> Code Download
+</button>
+<button onclick="openAdMobModal()" class="w-full text-left px-4 py-2.5 hover:bg-zinc-800 text-green-400 flex items-center gap-3 font-medium cursor-pointer transition-colors">
+<i class="fa-solid fa-dollar-sign w-4 text-green-400 pointer-events-none"></i> AdMob – Add & Earn Money
+</button>
+</div>
+</div>
+</div>
+</div>
+</header>
+
+<div class="flex-1 flex overflow-hidden relative">
+<main id="wasEditorMain" class="flex-1 flex flex-col bg-[#141416] overflow-hidden">
+<div class="bg-[#18181b] flex items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-zinc-800 text-xs min-w-0 w-full overflow-hidden">
+<div class="flex items-center gap-2 bg-[#141416] text-emerald-400 px-2.5 sm:px-3.5 py-1.5 rounded-t-lg border-t-2 border-emerald-500 font-medium shadow-inner flex-1 min-w-0 overflow-hidden">
+<i class="fa-solid fa-code text-sm shrink-0"></i>
+<span id="activeFileName" class="block min-w-0 flex-1 truncate overflow-hidden whitespace-nowrap" style="text-overflow:ellipsis;">index.html</span>
+</div>
+<div class="was-editor-tools flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+<button id="editorUndoBtn" onclick="undoEditorAction()" class="px-2 py-1 rounded-md border border-zinc-700 bg-zinc-800 text-zinc-300 text-[10px] font-semibold disabled:opacity-30 disabled:cursor-not-allowed" title="Undo (Ctrl+Z)" aria-label="Undo"><i class="fa-solid fa-rotate-left"></i></button>
+<button id="editorRedoBtn" onclick="redoEditorAction()" class="px-2 py-1 rounded-md border border-zinc-700 bg-zinc-800 text-zinc-300 text-[10px] font-semibold disabled:opacity-30 disabled:cursor-not-allowed" title="Redo (Ctrl+Y)" aria-label="Redo"><i class="fa-solid fa-rotate-right"></i></button>
+<button id="splashLogoUploadBtn" onclick="document.getElementById('splashLogoFileInput').click()" class="hidden px-2 py-1 rounded-md border border-fuchsia-500/40 bg-fuchsia-600/15 text-fuchsia-200 text-[10px] font-semibold" title="Add a logo to splash-screen.js"><i class="fa-solid fa-image mr-1"></i>Add Logo</button>
+<input id="splashLogoFileInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="handleSplashLogoFile(this)">
+<button id="singleHtmlModeBtn" onclick="switchEditorProjectMode('single')" class="px-2 py-1 rounded-md border border-emerald-500/40 bg-emerald-600/15 text-emerald-300 text-[10px] font-semibold" title="Existing single HTML workflow">Single HTML</button>
+<button id="multiFileModeBtn" onclick="switchEditorProjectMode('multi')" class="px-2 py-1 rounded-md border border-zinc-700 bg-zinc-800 text-zinc-300 text-[10px] font-semibold" title="Separate index.html, style.css and script.js files">HTML + CSS + JS</button>
+</div>
+</div>
+<div class="flex-1 flex overflow-hidden relative">
+<div id="lineNumbers" class="w-12 bg-[#121214] text-zinc-600 text-right pr-3 py-4 code-font text-xs select-none border-r border-zinc-800/60 overflow-hidden leading-relaxed">
+1
+</div>
+<div class="flex-1 relative overflow-hidden bg-[#141416]">
+<div id="lineHighlightOverlay"></div>
+<textarea id="codeEditor" oninput="onCodeInput()" onscroll="syncEditorScroll()" spellcheck="false" class="absolute inset-0 w-full h-full p-4 code-font text-xs z-10 selection:bg-emerald-600/40"></textarea>
+</div>
+</div>
+
+</main>
+</div>
+
+<div id="menuBackdrop" onclick="hideDropdownMenu()" class="fixed inset-0 z-10 hidden"></div>
+<div id="drawerBackdrop" onclick="closeExplorerDrawer()" class="fixed inset-0 bg-black/70 backdrop-blur-xs z-10 hidden transition-all"></div>
+
+<aside id="explorerDrawer" class="fixed top-0 left-0 bottom-0 w-72 bg-[#18181b] border-r border-zinc-800 z-30 transform -translate-x-full transition-transform duration-200 flex flex-col shadow-2xl">
+<div class="p-4 bg-[#1f1f23] border-b border-zinc-800 flex items-center justify-between">
+<div class="flex items-center gap-2 text-zinc-200 text-xs font-bold uppercase tracking-wider">
+<i class="fa-solid fa-folder-tree text-amber-400"></i>
+<span>Project Explorer</span>
+</div>
+<div class="flex items-center gap-1.5">
+<button onclick="createNewFile()" class="p-1.5 hover:bg-zinc-700 rounded-lg text-zinc-400 hover:text-white transition-colors text-xs" title="New File">
+<i class="fa-solid fa-file-circle-plus"></i>
+</button>
+<button onclick="createNewFolder()" class="p-1.5 hover:bg-zinc-700 rounded-lg text-amber-400 hover:text-amber-300 transition-colors text-xs" title="New Folder">
+<i class="fa-solid fa-folder-plus"></i>
+</button>
+<button onclick="triggerFolderSelect()" class="p-1.5 hover:bg-zinc-700 rounded-lg text-zinc-400 hover:text-white transition-colors text-xs" title="Open Local Storage Folder">
+<i class="fa-solid fa-folder-open text-amber-400"></i>
+</button>
+<button onclick="closeExplorerDrawer()" class="p-1.5 hover:bg-zinc-700 rounded-lg text-zinc-400 hover:text-white transition-colors text-xs" title="Close Drawer">
+<i class="fa-solid fa-xmark"></i>
+</button>
+</div>
+</div>
+<div class="p-3 border-b border-zinc-800/80 text-xs text-zinc-400 flex items-center justify-between cursor-pointer hover:bg-zinc-800/50" onclick="openAppConfigModal()" title="Click to Change App Icon & Settings">
+<span class="font-bold text-zinc-200 truncate" id="currentProjectTitle"><i class="fa-solid fa-box text-emerald-400 mr-1.5"></i> my_web_app</span>
+<span class="text-[10px] text-blue-400 font-medium hover:underline"><i class="fa-solid fa-gear"></i> Settings</span>
+</div>
+<div id="fileTreeContainer" class="flex-1 overflow-y-auto p-2.5 text-xs space-y-1"></div>
+</aside>
+
+<!-- ================= AI CHAT DRAWER ================= -->
+<aside id="aiChatDrawer" class="fixed top-0 right-0 bottom-0 w-full sm:w-96 bg-[#18181b] border-l border-zinc-800 z-40 transform translate-x-full transition-transform duration-200 flex flex-col shadow-2xl">
+<div class="p-3.5 bg-gradient-to-r from-purple-900/40 to-fuchsia-900/30 border-b border-zinc-800 flex items-center justify-between">
+<div class="flex items-center gap-2 text-zinc-100 text-xs font-bold uppercase tracking-wider">
+<div class="w-7 h-7 rounded-lg bg-purple-600/30 border border-purple-500/40 flex items-center justify-center text-purple-300">
+<i class="fa-solid fa-robot text-xs"></i>
+</div>
+<div>
+<div>AI Code Assistant</div>
+<div class="text-[9px] text-purple-300/70 font-normal normal-case tracking-normal">index.html Editor</div>
+</div>
+</div>
+<div class="flex items-center gap-1">
+<button onclick="clearAIChat()" class="p-1.5 hover:bg-zinc-700/60 rounded-lg text-zinc-400 hover:text-white transition-colors text-xs" title="Clear Chat">
+<i class="fa-solid fa-broom"></i>
+</button>
+<button onclick="closeAIChatDrawer()" class="p-1.5 hover:bg-zinc-700/60 rounded-lg text-zinc-400 hover:text-white transition-colors text-xs" title="Close">
+<i class="fa-solid fa-xmark"></i>
+</button>
+</div>
+</div>
+<div class="px-3 py-2 bg-[#1a1a1e] border-b border-zinc-800 flex items-center justify-between text-[10px]">
+<div class="flex items-center gap-1.5 text-zinc-400">
+<i class="fa-solid fa-file-code text-emerald-400"></i>
+<span>Editing: <span id="aiContextFile" class="text-emerald-400 font-mono">index.html</span></span>
+</div>
+<label class="flex items-center gap-1.5 cursor-not-allowed text-zinc-600">
+<input type="checkbox" id="aiAutoApply" class="accent-purple-500 w-3 h-3" checked disabled>
+<span>Auto-apply</span>
+</label>
+</div>
+<div id="aiChatMessages" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs select-text">
+<div class="ai-chat-msg flex gap-2">
+<div class="w-6 h-6 rounded-md bg-purple-600/30 border border-purple-500/40 flex items-center justify-center shrink-0">
+<i class="fa-solid fa-robot text-purple-300 text-[10px]"></i>
+</div>
+<div class="flex-1 min-w-0">
+<div class="text-[10px] font-semibold text-purple-300 mb-1">AI Assistant</div>
+<div class="bg-[#1f1f23] rounded-xl rounded-tl-sm p-2.5 text-zinc-300 leading-relaxed">
+👋 Hi! Main aapka <b class="text-purple-200">AI Code Assistant</b> hoon. Kuch bhi poochhiye — code improve, debug, explain, ya naya app banao.
+<div class="mt-1.5 text-[11px] text-zinc-400">Pehle <b class="text-purple-300">AI Settings</b> me apni API key add karein — phir chat shuru karein.</div>
+<div class="mt-1.5 text-[10px] text-zinc-500">💡 <b class="text-blue-300">DeepSeek</b> shortcut available hai — click karke official website new tab me kholen.</div>
+</div>
+</div>
+</div>
+</div>
+<div class="px-3 py-2 border-t border-zinc-800/60 flex gap-1.5 overflow-x-auto">
+<button onclick="aiQuickAction('Improve the design and make it modern & responsive')" class="shrink-0 px-2.5 py-1 bg-zinc-800 hover:bg-purple-600/30 border border-zinc-700 hover:border-purple-500/50 rounded-lg text-[10px] text-zinc-300 hover:text-purple-300 transition-colors">
+<i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Improve
+</button>
+<button onclick="aiQuickAction('Fix all syntax errors and bugs in index.html')" class="shrink-0 px-2.5 py-1 bg-zinc-800 hover:bg-red-600/30 border border-zinc-700 hover:border-red-500/50 rounded-lg text-[10px] text-zinc-300 hover:text-red-300 transition-colors">
+<i class="fa-solid fa-bug mr-1"></i>Fix Errors
+</button>
+<button onclick="aiQuickAction('Purana code hata do aur ek complete calculator app banao is index.html me (CSS + JS sab andar)')" class="shrink-0 px-2.5 py-1 bg-zinc-800 hover:bg-emerald-600/30 border border-zinc-700 hover:border-emerald-500/50 rounded-lg text-[10px] text-zinc-300 hover:text-emerald-300 transition-colors">
+<i class="fa-solid fa-calculator mr-1"></i>Calculator
+</button>
+<button onclick="aiQuickAction('Explain what this index.html does and how it works')" class="shrink-0 px-2.5 py-1 bg-zinc-800 hover:bg-blue-600/30 border border-zinc-700 hover:border-blue-500/50 rounded-lg text-[10px] text-zinc-300 hover:text-blue-300 transition-colors">
+<i class="fa-solid fa-book-open mr-1"></i>Explain
+</button>
+</div>
+<div class="p-3 bg-[#1a1a1e] border-t border-zinc-800">
+<div class="flex items-center justify-between gap-2 mb-2">
+<span class="text-[9px] text-zinc-500 uppercase tracking-wider font-semibold">Provider</span>
+<div class="flex items-center gap-1 flex-wrap">
+<button type="button" data-provider="openai" onclick="selectAIProvider('openai')" class="provider-btn px-2 py-1 rounded-md text-[10px] font-medium border bg-zinc-800 text-zinc-400 border-zinc-700 hover:bg-zinc-700 transition-colors cursor-pointer">OpenAI</button>
+<button type="button" data-provider="groq" onclick="selectAIProvider('groq')" class="provider-btn px-2 py-1 rounded-md text-[10px] font-medium border bg-zinc-800 text-zinc-400 border-zinc-700 hover:bg-zinc-700 transition-colors cursor-pointer">Groq</button>
+<button type="button" data-provider="gemini" onclick="selectAIProvider('gemini')" class="provider-btn px-2 py-1 rounded-md text-[10px] font-medium border bg-zinc-800 text-zinc-400 border-zinc-700 hover:bg-zinc-700 transition-colors cursor-pointer">Gemini</button>
+<button type="button" data-provider="deepseek" onclick="selectAIProvider('deepseek')" class="provider-btn px-2 py-1 rounded-md text-[10px] font-medium border bg-zinc-800 text-zinc-400 border-zinc-700 hover:bg-zinc-700 transition-colors cursor-pointer" title="Opens DeepSeek official website in a new tab"><i class="fa-solid fa-globe text-[9px] mr-1"></i>DeepSeek</button>
+</div>
+</div>
+<div class="flex items-end gap-2 bg-[#121214] border border-zinc-700 focus-within:border-purple-500/60 rounded-xl p-2 transition-colors">
+<textarea id="aiChatInput" rows="1" placeholder="Ask AI to build, fix, or explain code..." class="flex-1 bg-transparent text-xs text-zinc-200 placeholder-zinc-600 outline-none resize-none code-font max-h-32 px-1 py-1" onkeydown="handleAIInputKey(event)" oninput="autoResizeAIInput(this)"></textarea>
+<button onclick="sendAIMessage()" id="aiSendBtn" class="w-8 h-8 rounded-lg bg-purple-600 hover:bg-purple-500 text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed" title="Send message">
+<i class="fa-solid fa-paper-plane text-xs"></i>
+</button>
+</div>
+<div class="mt-1.5 text-[9px] flex items-center justify-between gap-2">
+<span id="aiProviderStatus" class="flex items-center gap-1.5 text-zinc-500 truncate">
+<span class="inline-block w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+<span>Ready</span>
+</span>
+<span id="aiStatusText" class="text-zinc-600 truncate"></span>
+</div>
+<button onclick="openAISettingsModal()" class="mt-2.5 w-full px-3 py-2 bg-gradient-to-r from-purple-600/20 to-fuchsia-600/20 hover:from-purple-600/30 hover:to-fuchsia-600/30 border border-purple-500/40 hover:border-purple-400/60 rounded-lg text-[11px] text-purple-200 hover:text-white font-medium flex items-center justify-center gap-2 transition-all cursor-pointer">
+<i class="fa-solid fa-key text-[10px]"></i>
+<span>AI Settings — Add Your Own API Key</span>
+<i class="fa-solid fa-chevron-right text-[9px] opacity-60"></i>
+</button>
+</div>
+</aside>
+
+<!-- SEARCH CODE MODAL -->
+<div id="searchCodeModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+<div class="bg-[#18181b] border border-zinc-700/80 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+<div class="px-5 py-4 bg-[#1f1f23] border-b border-zinc-800 flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-7 h-7 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
+<i class="fa-solid fa-magnifying-glass text-xs"></i>
+</div>
+<h3 class="text-sm font-bold text-zinc-100">Search Code</h3>
+</div>
+<button onclick="closeSearchModal()" class="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-zinc-800">
+<i class="fa-solid fa-xmark text-sm"></i>
+</button>
+</div>
+<div class="p-5 space-y-3 text-xs">
+<p class="text-zinc-400 text-[11px]">Code ka koi jumla likhein — us line pe jump hoga aur border highlight hoga.</p>
+<div>
+<label class="block font-medium text-zinc-300 mb-1.5">Search Text</label>
+<input type="text" id="searchCodeInput" placeholder="e.g. function sayHello, &lt;div class, color:" class="w-full px-3.5 py-2 bg-[#121214] border border-zinc-800 rounded-xl text-zinc-200 outline-none focus:border-blue-500/60 transition-colors font-mono" onkeydown="if(event.key==='Enter') performSearch()" oninput="updateSearchPreview()">
+</div>
+<div id="searchPreviewBox" class="hidden bg-[#0f0f11] border border-zinc-800 rounded-lg p-2.5 max-h-40 overflow-y-auto">
+<div class="text-[10px] text-zinc-500 mb-1.5 flex items-center justify-between">
+<span>Matches: <span id="searchMatchCount" class="text-emerald-400 font-mono">0</span></span>
+<span id="searchMatchIndex" class="text-zinc-400 font-mono">-</span>
+</div>
+<div id="searchMatchList" class="space-y-1"></div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-zinc-500">
+<span>Total lines: <span id="searchTotalLines" class="text-zinc-300 font-mono">0</span></span>
+<button onclick="performSearch()" class="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-medium text-[11px] flex items-center gap-1.5">
+<i class="fa-solid fa-arrow-right"></i> Search
+</button>
+</div>
+</div>
+</div>
+</div>
+
+<!-- TERMINAL DRAWER (with NEW R2 progress bar) -->
+<div id="terminalDrawer" class="fixed bottom-0 left-0 right-0 h-56 bg-[#0f0f11] border-t border-zinc-800 z-50 transform translate-y-full transition-transform duration-200 flex flex-col shadow-2xl">
+<div class="bg-[#18181b] px-4 py-2 border-b border-zinc-800 flex items-center justify-between text-xs">
+<div class="flex items-center gap-2 text-zinc-300 font-mono text-[11px]">
+<i class="fa-solid fa-terminal text-emerald-400"></i>
+<span>Build Terminal</span>
+</div>
+<div class="flex items-center gap-2">
+<button onclick="clearTerminal()" class="text-[10px] text-zinc-400 hover:text-white px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 rounded transition-colors">Clear</button>
+<button onclick="toggleTerminalDrawer()" class="text-zinc-400 hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+</div>
+</div>
+<div id="r2UploadProgressWrap" class="hidden mx-4 mt-3 mb-2">
+<div class="flex items-center justify-between mb-1.5">
+<span class="text-[10px] text-zinc-300" id="r2UploadProgressLabel">Preparing build…</span>
+<span class="text-[10px] text-emerald-300 font-mono font-semibold" id="r2UploadProgressPercent">0%</span>
+</div>
+<div class="w-full bg-zinc-800 rounded-full overflow-hidden" style="height: 7px;">
+<div id="r2UploadProgressBar"></div>
+</div>
+<div class="text-[9px] text-zinc-500 mt-1">Build progress (estimated during GitHub compilation)</div>
+</div>
+<div id="terminalOutput" class="flex-1 p-4 code-font text-xs overflow-y-auto whitespace-pre-wrap text-zinc-300 select-text leading-relaxed">
+[System] Ready.
+</div>
+</div>
+
+<!-- DOWNLOAD CENTER: APK/AAB downloads and locally saved build history -->
+<div id="downloadsCenterModal" class="fixed inset-0 z-[80] hidden flex-col bg-[#09090b] text-zinc-100">
+  <div class="flex items-center justify-between px-4 py-3 border-b border-zinc-800 bg-[#151518] shrink-0">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-300 flex items-center justify-center"><i class="fa-solid fa-download"></i></div>
+      <div class="min-w-0"><div class="font-semibold text-sm">APK Downloads</div><div class="text-[10px] text-zinc-500">Build files saved in this device's history</div></div>
+    </div>
+    <button onclick="closeDownloadsCenter(event)" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300" aria-label="Close downloads"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <div class="flex-1 overflow-y-auto p-4">
+    <div class="max-w-2xl mx-auto">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div><div class="text-xs font-semibold text-zinc-200">Your builds</div><div class="text-[10px] text-zinc-500">History is stored locally on this device.</div></div>
+        <span id="downloadsCenterCount" class="text-[10px] rounded-full px-2.5 py-1 bg-zinc-800 text-zinc-300">0 builds</span>
+      </div>
+      <div id="downloadsCenterList" class="space-y-3">
+        <div class="rounded-xl border border-zinc-800 bg-zinc-900/70 p-5 text-center text-xs text-zinc-500">No builds yet. Completed APK builds will appear here.</div>
+      </div>
+      <div class="mt-4 rounded-xl border border-zinc-800 bg-zinc-900/50 p-3 text-[10px] text-zinc-500 leading-relaxed">
+        <i class="fa-solid fa-circle-info text-sky-400 mr-1"></i> Download links may expire if the GitHub release is removed. If a download is queued on Android, check the notification shade and the Downloads folder.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="previewModal" class="fixed inset-0 bg-black/95 backdrop-blur-md z-50 hidden flex-col items-center justify-center p-0 sm:p-4">
+<div class="w-full h-full sm:max-w-sm sm:h-[620px] bg-slate-950 sm:rounded-2xl overflow-hidden shadow-2xl flex flex-col border border-zinc-800">
+<div class="bg-zinc-900 px-4 py-2.5 flex items-center justify-between border-b border-zinc-800">
+<span class="text-xs font-semibold text-zinc-300 flex items-center gap-2">
+<i class="fa-solid fa-bolt text-emerald-400"></i> Native Web Preview
+</span>
+<button onclick="closeAppPreview()" class="text-zinc-400 hover:text-white p-1.5 cursor-pointer rounded-lg hover:bg-zinc-800">
+<i class="fa-solid fa-xmark text-sm"></i>
+</button>
+</div>
+<iframe id="previewFrame" class="flex-1 w-full h-full border-none bg-white"></iframe>
+</div>
+</div>
+
+<div id="appConfigModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+<div class="bg-[#18181b] border border-zinc-700/80 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col">
+<div class="px-5 py-4 bg-[#1f1f23] border-b border-zinc-800 flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-7 h-7 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
+<i class="fa-solid fa-sliders text-xs"></i>
+</div>
+<h3 class="text-sm font-bold text-zinc-100">App Name & Icon Configuration</h3>
+</div>
+<button onclick="closeAppConfigModal()" class="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-zinc-800">
+<i class="fa-solid fa-xmark text-sm"></i>
+</button>
+</div>
+<div class="p-5 space-y-4 text-xs">
+<div>
+<label class="block font-medium text-zinc-300 mb-2">App Icon Image</label>
+<div class="flex items-center gap-4 bg-[#121214] p-3 rounded-xl border border-zinc-800">
+<div class="w-14 h-14 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center overflow-hidden shrink-0 relative group">
+<i id="modalIconFallback" class="fa-solid fa-image text-xl text-zinc-500"></i>
+<img id="modalIconPreview" class="w-full h-full object-cover hidden" alt="Preview Icon" />
+</div>
+<div class="flex-1">
+<input type="file" id="appIconInput" accept="image/*" class="hidden" onchange="handleAppIconSelect(event)">
+<button onclick="document.getElementById('appIconInput').click()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-medium transition-colors cursor-pointer text-xs flex items-center gap-2">
+<i class="fa-solid fa-upload"></i> Upload Image
+</button>
+<p class="text-[10px] text-zinc-500 mt-1.5">PNG or JPG recommended (e.g. 512x512)</p>
+</div>
+</div>
+</div>
+<div>
+<label class="block font-medium text-zinc-300 mb-1">App Title Name</label>
+<input type="text" id="configAppNameInput" placeholder="e.g. My Custom App" class="w-full px-3.5 py-2 bg-[#121214] border border-zinc-800 rounded-xl text-zinc-200 outline-none focus:border-blue-500/60 transition-colors">
+</div>
+<div>
+<label class="block font-medium text-zinc-300 mb-1">Package Name / ID</label>
+<input type="text" id="configAppPackageInput" placeholder="com.company.myapp" class="w-full px-3.5 py-2 bg-[#121214] border border-zinc-800 rounded-xl text-zinc-200 outline-none focus:border-blue-500/60 transition-colors font-mono">
+</div>
+<div>
+<label class="block font-medium text-zinc-300 mb-1">App Version</label>
+<input type="text" id="configAppVersionInput" placeholder="1.0.0" class="w-full px-3.5 py-2 bg-[#121214] border border-zinc-800 rounded-xl text-zinc-200 outline-none focus:border-blue-500/60 transition-colors font-mono">
+</div>
+<div>
+<label class="block font-medium text-zinc-300 mb-1">Version Code (integer)</label>
+<input type="number" id="configVersionCodeInput" min="1" max="2100000000" step="1" value="1" class="w-full px-3.5 py-2 bg-[#121214] border border-zinc-800 rounded-xl text-zinc-200 outline-none focus:border-blue-500/60 transition-colors font-mono">
+<p class="text-xs text-zinc-400 mt-1">Increase for every new release (1, 2, 3...).</p>
+</div>
+</div>
+<div class="px-5 py-3.5 bg-[#1f1f23] border-t border-zinc-800 flex items-center justify-end gap-2">
+<button onclick="closeAppConfigModal()" class="px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg text-xs font-medium transition-colors">Cancel</button>
+<button onclick="saveAppConfiguration()" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5">
+<i class="fa-solid fa-check"></i> Save Settings
+</button>
+</div>
+</div>
+</div>
+
+<!-- AdMob Configuration Modal -->
+<div id="admobConfigModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+<div class="bg-[#18181b] border border-zinc-700/80 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+<div class="px-5 py-4 bg-gradient-to-r from-green-900/40 to-emerald-900/30 border-b border-zinc-800 flex items-center justify-between shrink-0">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-green-600/20 border border-green-500/40 flex items-center justify-center text-green-400">
+<i class="fa-solid fa-dollar-sign text-sm"></i>
+</div>
+<div>
+<h3 class="text-sm font-bold text-zinc-100">AdMob – Add & Earn Money</h3>
+<div class="text-[9px] text-green-300/70">Monetize your app with Google AdMob</div>
+</div>
+</div>
+<button onclick="closeAdMobModal()" class="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-zinc-800">
+<i class="fa-solid fa-xmark text-sm"></i>
+</button>
+</div>
+<div class="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+<div class="bg-emerald-900/20 border border-emerald-700/40 rounded-lg p-3 text-[11px] text-emerald-200 leading-relaxed">
+<b>AI prompt — AdMob bridge</b>
+<p class="mt-1"><b>English:</b> Write your app idea or instructions in the AI prompt. To show ads, use the <code>admob-integration.js</code> bridge from the Explorer. In multi-file mode, load it with <code>&lt;script src="admob-integration.js"&gt;&lt;/script&gt;</code>. Use <code>WASAds</code> to request ads. Configure your AdMob IDs here and test in the built APK, not Preview.</p>
+<p class="mt-2"><b>Roman Urdu:</b> AI prompt mein apni app ka idea ya jo banana hai likho. Ads dikhane ke liye Explorer wali <code>admob-integration.js</code> bridge use karo. Multi-file mode mein is file ko script tag se load karo aur <code>WASAds</code> se ads show karo. AdMob IDs yahan set karo. Ads Preview mein nahi, bani hui APK mein test karo.</p>
+</div>
+<div class="flex items-center justify-between bg-[#121214] p-3 rounded-xl border border-zinc-800">
+<div>
+<div class="font-semibold text-zinc-200">Enable AdMob</div>
+<div class="text-[10px] text-zinc-500 mt-0.5">Banner, Interstitial, Rewarded ads enable karo</div>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input type="checkbox" id="admobEnabledToggle" class="sr-only peer" onchange="updateAdMobModalState()">
+<div class="w-11 h-6 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+</label>
+</div>
+<div class="flex items-center justify-between bg-[#121214] p-3 rounded-xl border border-zinc-800">
+<div>
+<div class="font-semibold text-zinc-200">Test Ads Mode</div>
+<div class="text-[10px] text-zinc-500 mt-0.5">Google official test IDs use honge (no real revenue)</div>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input type="checkbox" id="admobTestModeToggle" class="sr-only peer" onchange="updateAdMobModalState()">
+<div class="w-11 h-6 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600"></div>
+</label>
+</div>
+<div id="admobTestInfo" role="status" class="bg-amber-900/20 border border-amber-700/40 rounded-lg p-2.5 text-[10px] text-amber-200 leading-relaxed">
+<b>🧪 Test Mode ON:</b> Google ke official test AdMob IDs use ho rahe hain — real revenue nahi milega, sirf development/testing ke liye safe hai.
+</div>
+<div id="admobIdsSection" class="space-y-3">
+<div>
+<label class="block font-medium text-zinc-300 mb-1">AdMob App ID</label>
+<input type="text" id="admobAppIdInput" oninput="updateAdMobModalState()" placeholder="ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX" class="w-full px-3.5 py-2 bg-[#121214] border border-zinc-800 rounded-xl text-zinc-200 outline-none focus:border-green-500/60 transition-colors font-mono text-[11px]">
+<p class="text-[9px] text-zinc-500 mt-1">Format: ca-app-pub-[16 digits]~[10 digits]</p>
+</div>
+<div>
+<label class="block font-medium text-zinc-300 mb-1">Banner Ad Unit ID</label>
+<input type="text" id="admobBannerIdInput" oninput="updateAdMobModalState()" placeholder="ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX" class="w-full px-3.5 py-2 bg-[#121214] border border-zinc-800 rounded-xl text-zinc-200 outline-none focus:border-green-500/60 transition-colors font-mono text-[11px]">
+</div>
+<div>
+<label class="block font-medium text-zinc-300 mb-1">Interstitial Ad Unit ID</label>
+<input type="text" id="admobInterstitialIdInput" oninput="updateAdMobModalState()" placeholder="ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX" class="w-full px-3.5 py-2 bg-[#121214] border border-zinc-800 rounded-xl text-zinc-200 outline-none focus:border-green-500/60 transition-colors font-mono text-[11px]">
+</div>
+<div>
+<label class="block font-medium text-zinc-300 mb-1">Rewarded Ad Unit ID</label>
+<input type="text" id="admobRewardedIdInput" oninput="updateAdMobModalState()" placeholder="ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX" class="w-full px-3.5 py-2 bg-[#121214] border border-zinc-800 rounded-xl text-zinc-200 outline-none focus:border-green-500/60 transition-colors font-mono text-[11px]">
+</div>
+<div>
+<label class="block font-medium text-zinc-300 mb-1">Native Ad Unit ID</label>
+<input type="text" id="admobNativeIdInput" oninput="updateAdMobModalState()" placeholder="ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX" class="w-full px-3.5 py-2 bg-[#121214] border border-zinc-800 rounded-xl text-zinc-200 outline-none focus:border-green-500/60 transition-colors font-mono text-[11px]">
+</div>
+<div>
+<label class="block font-medium text-zinc-300 mb-1">App Open Ad Unit ID</label>
+<input type="text" id="admobAppOpenIdInput" oninput="updateAdMobModalState()" placeholder="ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX" class="w-full px-3.5 py-2 bg-[#121214] border border-zinc-800 rounded-xl text-zinc-200 outline-none focus:border-green-500/60 transition-colors font-mono text-[11px]">
+</div>
+</div>
+<div id="admobValidationMsg" class="hidden bg-red-900/30 border border-red-700/50 rounded-lg p-2.5 text-[10px] text-red-200"></div>
+
+</div>
+<div class="px-5 py-3.5 bg-[#1f1f23] border-t border-zinc-800 flex items-center justify-end gap-2 shrink-0">
+<button onclick="closeAdMobModal()" class="px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg text-xs font-medium transition-colors">Cancel</button>
+<button onclick="saveAdMobSettings()" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5">
+<i class="fa-solid fa-check"></i> Save AdMob Settings
+</button>
+</div>
+</div>
+</div>
+
+<!-- ================= AI SETTINGS MODAL ================= -->
+<div id="aiSettingsModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[60] hidden flex items-center justify-center p-3 sm:p-4">
+<div class="bg-[#18181b] border border-zinc-700/80 rounded-2xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[94vh] overflow-hidden">
+<div class="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-purple-900/40 to-fuchsia-900/30 border-b border-zinc-800 flex items-center justify-between shrink-0">
+<div class="flex items-center gap-2.5 min-w-0">
+<div class="w-8 h-8 rounded-lg bg-purple-600/30 border border-purple-500/40 flex items-center justify-center text-purple-300 shrink-0">
+<i class="fa-solid fa-key text-sm"></i>
+</div>
+<div class="min-w-0">
+<h3 class="text-sm font-bold text-zinc-100 truncate">AI Settings — Bring Your Own Key</h3>
+<div class="text-[9px] text-purple-300/70 truncate">Apni API key add karein — 100% private, browser me save hoti hai</div>
+</div>
+</div>
+<button onclick="closeAISettingsModal()" class="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-zinc-800 shrink-0">
+<i class="fa-solid fa-xmark text-sm"></i>
+</button>
+</div>
+
+<div class="bg-[#1a1a1e] border-b border-zinc-800 px-2 sm:px-4 flex gap-1 overflow-x-auto shrink-0" id="aiSettingsTabs">
+<button data-provider="openai" onclick="switchAISettingsTab('openai')" class="ai-settings-tab shrink-0 px-3 py-2.5 text-[11px] font-medium border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer">
+<i class="fa-solid fa-bolt mr-1.5 text-[10px]"></i>OpenAI
+</button>
+<button data-provider="groq" onclick="switchAISettingsTab('groq')" class="ai-settings-tab shrink-0 px-3 py-2.5 text-[11px] font-medium border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer">
+<i class="fa-solid fa-bolt mr-1.5 text-[10px]"></i>Groq
+</button>
+<button data-provider="gemini" onclick="switchAISettingsTab('gemini')" class="ai-settings-tab shrink-0 px-3 py-2.5 text-[11px] font-medium border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer">
+<i class="fa-solid fa-bolt mr-1.5 text-[10px]"></i>Gemini
+</button>
+</div>
+
+<div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 text-xs">
+<div class="bg-blue-900/20 border border-blue-700/40 rounded-lg p-2.5 text-[10px] text-blue-200 leading-relaxed">
+<i class="fa-solid fa-shield-halved mr-1"></i>
+<b>Privacy:</b> Aapki API key sirf aapke browser ke localStorage me save hoti hai. Ye kabhi bhi kisi backend, database, ya server pe nahi bheji jaati. Sirf selected provider ke API endpoint pe direct jaaegi.
+</div>
+
+<div id="aiSettingsForm">
+<div>
+<label class="block font-medium text-zinc-300 mb-1.5">
+<span id="aiSettingsKeyLabel">API Key</span>
+<span class="text-red-400">*</span>
+</label>
+<div class="relative">
+<input type="password" id="aiSettingsKeyInput" placeholder="Enter your API key" class="w-full px-3.5 py-2.5 pr-10 bg-[#121214] border border-zinc-700 rounded-xl text-zinc-200 outline-none focus:border-purple-500/60 transition-colors font-mono text-[11px]" autocomplete="off" spellcheck="false">
+<button type="button" onclick="toggleAIKeyVisibility()" class="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 p-1.5 rounded transition-colors" title="Show / Hide">
+<i id="aiSettingsEyeIcon" class="fa-solid fa-eye text-[11px]"></i>
+</button>
+</div>
+<div class="mt-1 text-[9px] text-zinc-500 flex items-center justify-between">
+<span id="aiSettingsKeyHint">Get key from provider dashboard</span>
+<span id="aiSettingsKeyStatus" class="text-[9px]"></span>
+</div>
+</div>
+
+<div>
+<label class="block font-medium text-zinc-300 mb-1.5">Model</label>
+<div class="flex items-center gap-2">
+<select id="aiSettingsModelSelect" onchange="onAISettingsModelChange()" class="flex-1 px-3 py-2.5 bg-[#121214] border border-zinc-700 rounded-xl text-zinc-200 outline-none focus:border-purple-500/60 transition-colors text-[11px] font-mono">
+<option value="">— Load models to see options —</option>
+</select>
+<button type="button" onclick="refreshAIModels()" id="aiSettingsRefreshBtn" class="px-3 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-[11px] font-medium flex items-center gap-1.5 transition-colors shrink-0" title="Refresh models">
+<i class="fa-solid fa-rotate text-[10px]"></i> <span class="hidden sm:inline">Refresh</span>
+</button>
+</div>
+<div class="mt-1 text-[9px] text-zinc-500" id="aiSettingsModelsStatus">Select a provider, then refresh to load real models.</div>
+</div>
+
+<div>
+<label class="block font-medium text-zinc-300 mb-1.5">Custom Model ID <span class="text-zinc-500 font-normal">(optional)</span></label>
+<input type="text" id="aiSettingsCustomModelInput" placeholder="e.g. gpt-4o-mini-2024-07-18" class="w-full px-3.5 py-2.5 bg-[#121214] border border-zinc-700 rounded-xl text-zinc-200 outline-none focus:border-purple-500/60 transition-colors font-mono text-[11px]" autocomplete="off" spellcheck="false">
+<div class="mt-1 text-[9px] text-zinc-500">Agar aapka model list me nahi hai to yahan exact ID type karein.</div>
+</div>
+
+<div id="aiSettingsTestResult" class="hidden rounded-lg p-2.5 text-[10px] leading-relaxed"></div>
+
+<div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-zinc-800">
+<button type="button" onclick="testAIKeyAndModel()" id="aiSettingsTestBtn" class="flex-1 px-3 py-2.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-medium flex items-center justify-center gap-2 transition-colors">
+<i class="fa-solid fa-flask-vial"></i> Test API Key & Model
+</button>
+<button type="button" onclick="saveAISettingsForCurrentProvider()" class="flex-1 px-3 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-medium flex items-center justify-center gap-2 transition-colors">
+<i class="fa-solid fa-floppy-disk"></i> Save Settings
+</button>
+</div>
+</div>
+</div>
+
+<div class="px-4 sm:px-5 py-3 bg-[#1f1f23] border-t border-zinc-800 flex items-center justify-between gap-2 shrink-0 text-[10px]">
+<div class="text-zinc-500 truncate" id="aiSettingsFooterStatus">
+<i class="fa-solid fa-lock mr-1 text-emerald-400"></i> Keys are stored locally on this device only
+</div>
+<button onclick="closeAISettingsModal()" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg text-xs font-medium transition-colors shrink-0">
+Close
+</button>
+</div>
+</div>
+</div>
+
+<!-- Global studio banner: outside the editor, shared by every studio screen. -->
+<section id="wasEditorBanner" aria-label="Editor banner area">
+<div id="wasEditorBannerContent"><span class="was-banner-placeholder">Editor banner space</span></div>
+</section>
+
+<!-- ANDROID ADS BRIDGE -->
+    <script>
+// Replace with your deployed Cloudflare Worker HTTPS URL (no trailing slash).
+window.WAS_AUTH_URL = 'https://long-rice-97c8web-app-studio.webappstudio11.workers.dev';
+
+(function(){
+'use strict';
+const root=document.getElementById('was-auth');
+
+const $=id=>root.querySelector('#'+id), msg=$('was-auth-msg');let mode='login',token='';
+const url=()=>String(window.WAS_AUTH_URL||'').replace(/\/+$/,'');
+const key='was_auth_session_v1';
+// Persist the session across editor restarts. Migrate an existing tab session.
+try{token=localStorage.getItem(key)||sessionStorage.getItem(key)||'';if(token)localStorage.setItem(key,token);}catch(e){try{token=sessionStorage.getItem(key)||'';}catch(_){} }
+function save(t){token=t;try{if(t)localStorage.setItem(key,t);else localStorage.removeItem(key);}catch(e){}try{if(t)sessionStorage.setItem(key,t);else sessionStorage.removeItem(key);}catch(e){}}
+async function call(path,body,auth){if(!/^https:\/\//.test(url())||url().includes('YOUR-WORKER'))throw Error('Cloudflare Worker URL configure karein.');const headers={'Content-Type':'application/json'};if(auth&&token)headers.Authorization='Bearer '+token;const r=await fetch(url()+path,path==='/me'?{method:'GET',headers,cache:'no-store'}:{method:'POST',headers,body:JSON.stringify(body||{}),cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||d.error||'Login service unavailable');return d;}
+function select(m){mode=m;$('was-title').textContent=m==='login'?'Welcome Back':'Create Account';$('was-subtitle').textContent=m==='login'?'Login karo apne account me':'Naya account banao, bilkul free';$('was-name-wrap').hidden=m!=='signup';$('was-name').required=m==='signup';$('was-login-tab').classList.toggle('active',m==='login');$('was-signup-tab').classList.toggle('active',m==='signup');$('was-submit').textContent=m==='login'?'Login':'Create account';$('was-password').autocomplete=m==='login'?'current-password':'new-password';msg.textContent='';}
+$('was-login-tab').onclick=()=>select('login');$('was-signup-tab').onclick=()=>select('signup');$('was-show').onclick=()=>{const p=$('was-password');p.type=p.type==='password'?'text':'password';$('was-show').textContent=p.type==='password'?'Show password':'Hide password';};
+function open(user){
+ root.hidden=true;root.style.display='none';window.WAS_AUTH_USER=user;
+ document.getElementById('was-profile-name').textContent=user.name||'User';
+ 
+}
+const profile=document.getElementById('was-profile-dialog');
+document.getElementById('was-profile-open').onclick=()=>{
+ const u=window.WAS_AUTH_USER;if(!u)return;
+ document.getElementById('was-profile-fullname').textContent=u.name||'User';
+ document.getElementById('was-profile-email').textContent=u.email||'';
+ document.getElementById('was-profile-initial').textContent=(u.name||u.email||'U').trim().charAt(0).toUpperCase();
+ loadProfilePlan();
+ if(typeof hideDropdownMenu==='function')hideDropdownMenu();
+ if(!profile.open) profile.showModal();
+};
+
+let planRequest=0;
+async function loadProfilePlan(){
+ const n=++planRequest, status=document.getElementById('was-plan-status'), bar=document.getElementById('was-plan-progress'), reset=document.getElementById('was-plan-reset');
+ status.textContent='Loading…';bar.hidden=true;reset.textContent='';
+ try{
+  const r=await fetch(url()+'/plan',{method:'GET',headers:{Authorization:'Bearer '+token},cache:'no-store'});
+  const d=await r.json(); if(!r.ok||d.success===false)throw Error('Usage unavailable');
+  if(n!==planRequest||!window.WAS_AUTH_USER)return;
+  const p=(d.plan&&typeof d.plan==='object')?d.plan:d;
+  const name=typeof d.plan==='string'?d.plan:(p.name||p.tier||p.plan||d.tier);
+  const used=p.used??p.usage??p.buildsUsed??p.builds_used??d.used??d.usage;
+  const limit=p.limit??p.monthlyLimit??p.monthly_limit??d.limit;
+  const remaining=p.remaining??d.remaining;
+  if(!name||typeof used!=='number'||typeof limit!=='number'||limit<=0)throw Error('Plan data format not recognized');
+  status.textContent=String(name).toUpperCase()+' · '+used+' / '+limit+' builds used · '+(typeof remaining==='number'?remaining:Math.max(0,limit-used))+' remaining';
+  bar.max=limit;bar.value=used;bar.hidden=false;
+  const date=p.resetAt||p.reset_at||d.resetAt||d.reset_at;
+  reset.textContent=date?'Reset: '+String(date):'APK + AAB combined · monthly UTC limit';
+ }catch(e){if(n===planRequest)status.textContent='Usage unavailable. Check connection and refresh.';}
+}
+document.getElementById('was-plan-refresh').onclick=loadProfilePlan;
+document.getElementById('was-profile-history').onclick=()=>{
+ profile.close();
+ if(typeof renderDownloadsCenter==='function')renderDownloadsCenter();
+ const records=typeof getSavedBuildHistory==='function'?getSavedBuildHistory():[];
+ alert(records.length?records.slice(0,20).map(x=>String(x.appName||'App')+' · '+String(x.buildType||'apk')+' · '+String(x.status||'')).join('\\n'):'No local build history.');
+};
+document.getElementById('was-profile-close').onclick=()=>{if(profile.open) profile.close();};
+document.getElementById('was-profile-logout').onclick=()=>{
+ const pending=call('/logout',{},true).catch(()=>{});
+ save('');window.WAS_AUTH_USER=null;if(profile.open) profile.close();
+ $('was-password').value='';root.hidden=false;root.style.display='grid';select('login');
+};
+$('was-auth-form').onsubmit=async e=>{
+ e.preventDefault();const b=$('was-submit');if(b.disabled)return;
+ b.disabled=true;msg.textContent='Please wait…';
+ try{const d=await call('/'+mode,{name:$('was-name').value,email:$('was-email').value,password:$('was-password').value});
+ if(!d.token||!d.user)throw Error('Invalid login response');
+ save(d.token);$('was-password').value='';msg.textContent='';open(d.user);
+ }catch(err){msg.textContent=err.message;}finally{b.disabled=false;}
+};
+// Only attach the token to the exact configured backend origin, never third-party requests.
+const nativeFetch=window.fetch.bind(window);window.fetch=function(input,init){let target;try{target=new URL(typeof input==='string'||input instanceof URL?input:input.url,location.href);const backend=new URL('https://apk-backend-ujf8.vercel.app');if(target.origin===backend.origin&&target.pathname.startsWith('/api/')){const headers=new Headers(init&&init.headers || (input instanceof Request?input.headers:undefined));if(token)headers.set('Authorization','Bearer '+token);return nativeFetch(input,{...init,headers});}}catch(e){}return nativeFetch(input,init);};
+if(token){msg.textContent='Checking session…';call('/me',{},true).then(d=>{msg.textContent='';open(d.user);}).catch(async()=>{ // Keep token on network failure; only clear it on an explicit 401.
+ try{const r=await nativeFetch(url()+'/me',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(r.status===401){save('');msg.textContent='Session expired. Please login again.';}else if(r.ok){const d=await r.json();if(d.user){msg.textContent='';open(d.user);}}else msg.textContent='Server unavailable. Reload to retry.';}catch(e){msg.textContent='Connection unavailable. Reload to retry.';}
+ });}
+})();
+
+
+
+</script>
+    <script src="script.js?v=133"></script>
+</body>
+</html>
